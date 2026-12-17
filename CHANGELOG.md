@@ -1,0 +1,83 @@
+# JackStrip Express PRO — V9.6 (18-12-2026)
+
+**Renamed from "PatchCAD Express PRO"** to avoid a name clash with the commercial PatchCAD software
+(patchcad.com). Existing `.patchcad` projects and your template library still open unchanged.
+
+Based on V9.5, plus the `Video-TP-16-BNC-3G-OB` factory template.
+
+## Files (release folder)
+| File | Purpose |
+|---|---|
+| `JackStrip_V9.6.exe` | Portable single-file program (no Python needed) |
+| `main.py` | Source code |
+| `JackStrip_V9.6.spec` | PyInstaller build recipe (with bootloader splash) |
+| `splash.png` | Image shown instantly while the EXE unpacks |
+| `branding/` | Logo, icon, wordmarks, brand sheet, BRAND.md |
+| `build_exe.bat` | Rebuilds the EXE (writes `build_log.txt`) |
+| `run_from_source.bat` | Runs `main.py` with the installed Python |
+| `icon.ico` | EXE file icon (new JackStrip mark) |
+
+## New name, identity and splash
+- Name: **JackStrip Express PRO** — *Patchbay Label Studio*. Projects save as `.jackstrip` (same JSON format); `.patchcad` files still open.
+- New logo: a tally-coloured designation strip aligned over its jacks; bolder variant for 16–48 px. Embedded in the code.
+- New identity colours across the interface: Signal Cyan accent (`#22D3EE`), Tally Amber selection. See `branding/BRAND.md`.
+- Loading splash: instant bootloader splash while the EXE unpacks, then a live splash with progress (min. 1.2 s).
+- Faster start-up: pandas now loads only when you import/export Excel.
+- Unchanged on purpose: library file name `patch_templates_library.enc` and its key, so existing custom templates keep working.
+
+## Print accuracy fixes
+- Centre gap now correct in printed labels: right half no longer shifted 12.7 mm past the cut line; single-strip prints keep the gap.
+- 10 cm calibration line was 90 mm long and ~0.06 mm thick → now exactly 100 mm, 0.4 mm.
+- Manual font size uses true points (was ~5.5 % small).
+- Auto-fit checks width and height; labels whose text cannot fit are listed in a warning instead of being clipped silently.
+- Page breaks use the real part height (no content off the bottom of the page).
+- Merged labels crossing the page split print on both halves.
+
+## Logic fixes
+- Delete Model acts on the current tab (was always Bay 01).
+- Model combo stays in sync with the canvas after add/delete/open.
+- Open project: short/hand-edited files padded to 96 ports; >20 bays loaded with a warning instead of crashing.
+- Excel import: blank cells no longer crash; numbers keep their text ("12" not "12.0"); starts from clean bays; asks to save first.
+- Merging across the centre gap is blocked with an explanation; span repair is structural and no longer runs inside paint.
+- Removed tabs are freed; font cache is bounded.
+
+## New interface
+- Dark theme (also dialogs, print preview, message boxes) with dark Windows title bar.
+- Logo embedded in the code: window, taskbar, top bar and print header — no icon.ico needed at runtime.
+- Grouped top bar; card-based editor; realistic panel drawing (rack ears, TT/BNC jacks, centre-gap marker).
+- Hover highlight + tooltip per label; dimensions read-out; >450 mm warning; status bar.
+- Shortcuts: Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+P, Ctrl+M merge, Ctrl+Shift+M split.
+
+## Manufacturer-verified templates (13 new factory models)
+Only data printed by the manufacturer was used. Source: **Canare Catalog 27E – Panels and Patchbays**, 75 Ω video patchbay table
+(https://canare.co.jp/en/catalog/docs/27E/Canare27E_Patchbays.pdf). Column **P** was confirmed as the jack centre-to-centre pitch on
+Canare's own 32MD drawing (12.7 mm between adjacent jacks). Hover a model in the list to see its source.
+
+| Model | Ch | Pitch P (mm) | Designation strip (mm) |
+|---|---|---|---|
+| Canare 20DV 1RU/2RU | 20 | 20.0 | 426 × 6.2 |
+| Canare 24DV 1RU | 24 | 17.0 | 426 × 6.2 |
+| Canare 24DV-2U | 24 | 17.0 | 420 × 18.4 |
+| Canare 26DV 1RU | 26 | 16.0 | 426 × 6.2 |
+| Canare 26DV-2U | 26 | 16.0 | 420 × 18.4 |
+| Canare 32MD-ST 1RU | 32 | 12.7 | 426 × 6.2 |
+| Canare 32MD-ST-2U | 32 | 12.7 | 420 × 18.4 |
+| Canare 32SVK-ST 1RU | 32 | 12.7 | 426 × 6.2 |
+| Canare 32SVK-ST-1.5U | 32 | 12.7 | 426.5 × 16.7 |
+| Canare 32MCKA-ST 1RU | 32 | 13.05 | 426 × 8.5 |
+| Canare 32MCKA-ST 1.5RU/2RU | 32 | 13.05 | 426.5 × 16.7 |
+| Canare 48MCK-H 1RU | 48 | 8.7 | 426 × 6.2 |
+| Canare 48MC 1RU | 48 | 8.7 | 426 × 8.5 |
+
+Derived (not printed): label cell width = P (continuous strip), side margin = (strip − channels × P) / 2 (jacks centred).
+Rows = 1: one designation strip per channel column. Skipped: 32MD-ST-4U (3 rows, not supported yet).
+
+Not added (no dimensions published as data): Neutrik NYS-SPP / NYS-SPP-L1, Bittree, Switchcraft — their pitch is only in drawing images
+or not published.
+
+Note on existing template "Canare 32MD-ST Mid-Size 2x32": pitch 12.7 matches Canare, but Canare's strip is 426 × 6.2 mm
+(template has 430 mm / 8.0 mm label height). Left unchanged.
+
+## Not changed yet (phase 2)
+- Template library storage/"encryption" and its location next to the EXE.
+- Save always asks for a file name; no unsaved-changes tracking.
