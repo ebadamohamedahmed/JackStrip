@@ -3,7 +3,7 @@
 </p>
 
 <p align="center"><b>Design and print patchbay designation strips that line up with the jacks — at true size.</b><br>
-Express PRO · V9.6 · Ebada Broadcast Edition · Windows</p>
+Express PRO · V9.7 · Ebada Broadcast Edition · Windows</p>
 
 ---
 
@@ -17,6 +17,10 @@ so the strip drops straight into the panel's designation window.
 Built for broadcast work: OB vans, MCRs and studio jackfields.
 
 ## Features
+- **Printer calibration** — print a 200 × 150 mm ruler page, enter what you measure, and every later print on that
+  printer is corrected in X and Y (stored per printer; PDFs stay exact 1:1).
+- **Confidence level on every template** — ✅ Manufacturer data · 📏 Measured (with who/how/when) · ⚠️ Estimated ·
+  ✏️ Modified. Shown in the model list, on screen and on the printout; printing warns before using unverified dimensions.
 - **Accurate printing** — label cells follow the real jack pitch, centre gaps and side margins; a 10 cm
   calibration line is printed on every page; long panels are split into left/right halves that each fit
   their own cut line.
@@ -30,9 +34,9 @@ Built for broadcast work: OB vans, MCRs and studio jackfields.
 - **Projects** — `.jackstrip` files (JSON). Older `.patchcad` projects still open.
 - **Portable EXE** — single file, branded splash while it starts.
 
-| Splash | Print preview |
-|---|---|
-| ![Splash](docs/screenshots/splash.png) | ![Print preview](docs/screenshots/print_preview.png) |
+| Splash | Print preview | Printer calibration |
+|---|---|---|
+| ![Splash](docs/screenshots/splash.png) | ![Print preview](docs/screenshots/print_preview.png) | ![Calibration](docs/screenshots/calibration.png) |
 
 ## Manufacturer-verified templates
 Values printed by the manufacturer in **Canare Catalog 27E – Panels and Patchbays**, 75 Ω video patchbay table
@@ -67,7 +71,7 @@ or double-click `run_from_source.bat`.
 ```bat
 build_exe.bat
 ```
-Produces `dist\JackStrip_V9.6.exe` (PyInstaller, single file, icon and splash from `assets/`).
+Produces `dist\JackStrip_V9.7.exe` (PyInstaller, single file, icon and splash from `assets/`).
 If the bootloader splash can't be built on your Python, the script rebuilds without it automatically.
 
 ## Tests
@@ -78,7 +82,8 @@ python -m pytest tests -q
 Headless checks for span repair, merge rules, project/Excel loading and printed geometry in millimetres.
 
 ## Printing tips
-- Print with **Actual size / 100 %**, never "Fit to page", then measure the 10 cm calibration line.
+- Print with **Actual size / 100 %**, never "Fit to page".
+- Calibrate each printer once (**📐 Calibrate**), then check the 100 mm line on the first print.
 - Cut along the dashed outline.
 
 ## Project layout
@@ -96,6 +101,8 @@ docs/screenshots/     README images             tests/     smoke tests
 بحيث تنطبق كل خانة على الجاك الخاص بها تماماً عند الطباعة بالمقاس الحقيقي 100%.
 صُمّم لبيئة البث: عربات النقل الخارجي (OB)، وغرف التحكم الرئيسية (MCR)، والاستوديوهات.
 
+- **معايرة الطابعة:** صفحة مسطرة 200×150 مم، تقيسها وتُدخل القياس، فتُصحَّح كل طباعة لاحقة على نفس الطابعة.
+- **درجة الثقة لكل قالب:** ✅ بيانات المصنّع · 📏 مقاس (مع المصدر) · ⚠️ تقديري · ✏️ معدّل، مع تحذير قبل طباعة أبعاد غير مؤكدة.
 - **طباعة دقيقة:** الخانات تتبع خطوة الجاكات الفعلية والفجوة الوسطى والهوامش، مع خط معايرة 10 سم في كل صفحة.
 - **قوالب موثّقة:** 13 موديلاً من Canare بأبعاد منشورة من الشركة المصنّعة، إضافة إلى قوالبك الخاصة.
 - **تحرير سهل:** نص وخط ولون ودمج وتقسيم لكل ملصق، حتى 20 لوحة في المشروع الواحد.

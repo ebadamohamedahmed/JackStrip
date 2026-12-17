@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# JackStrip Express PRO V9.6 - portable single-file build (formerly PatchCAD Express PRO)
+# JackStrip Express PRO V9.7 - portable single-file build (formerly PatchCAD Express PRO)
 # Build:  build_exe.bat
 # The bootloader splash (assets/splash.png) shows instantly while the EXE unpacks; the app closes it and
 # continues with its own live splash. Set JACKSTRIP_NO_SPLASH=1 to build without it (fallback).
@@ -34,7 +34,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='JackStrip_V9.6',
+    name='JackStrip_V9.7',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

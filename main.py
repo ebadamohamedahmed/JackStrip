@@ -4,18 +4,19 @@ import json
 import base64
 import hashlib
 import time
+import datetime
 from PySide6.QtWidgets import *
-from PySide6.QtCore import Qt, QRectF, QPointF, QLocale, Signal, QTimer, QObject, QEvent
+from PySide6.QtCore import Qt, QRectF, QPointF, QLocale, Signal, QTimer, QObject, QEvent, QSettings
 from PySide6.QtGui import (QGuiApplication, QPainter, QColor, QFont, QFontMetrics, QFontMetricsF, QPen, QBrush,
                          QPageSize, QPageLayout, QCloseEvent, QIcon, QPixmap, QPalette,
                          QLinearGradient, QRadialGradient, QFontDatabase, QShortcut, QKeySequence)
-from PySide6.QtPrintSupport import QPrinter, QPrintPreviewDialog
+from PySide6.QtPrintSupport import QPrinter, QPrintPreviewDialog, QPrintDialog, QPrinterInfo
 
 ENCRYPTED_DB_FILE = 'patch_templates_library.enc'
 DB_SECRET_KEY = 'PatchCAD_Secure_Key_2026'   # unchanged on purpose: existing template libraries must still open
 
 APP_NAME = 'JackStrip Express PRO'   # formerly 'PatchCAD Express PRO' (renamed: name clash with a commercial product)
-APP_VERSION = 'V9.6'
+APP_VERSION = 'V9.7'
 UI_FONT = 'Segoe UI'      # resolved to the best installed UI font in apply_theme()
 
 # 🎨 JackStrip identity — Ink/Slate surfaces, Signal Cyan accent, Tally Amber selection (see branding/BRAND.md)
@@ -310,6 +311,190 @@ def close_bootloader_splash():
     except Exception:
         pass
 
+
+# ─────────────────────────────────────────────────────────────
+# 📐 Printer calibration — per-printer X/Y scale correction
+# ─────────────────────────────────────────────────────────────
+CAL_REF_X = 200.0          # mm, horizontal ruler on the test page
+CAL_REF_Y = 150.0          # mm, vertical ruler on the test page
+CAL_WARN = 0.03            # > 3 % usually means "Fit to page" was used
+CAL_LIMIT = 0.05           # > 5 % is rejected
+
+def _settings():
+    return QSettings(QSettings.IniFormat, QSettings.UserScope, 'Ebada', 'JackStrip')
+
+def _cal_key(name):
+    return 'calibration/' + hashlib.sha1(name.encode('utf-8')).hexdigest()[:16]
+
+def is_virtual_printer(ptr):
+    """PDF / XPS / OneNote outputs are exact 1:1 files — never corrected."""
+    if ptr.outputFormat() == QPrinter.PdfFormat: return True
+    n = (ptr.printerName() or '').lower()
+    return any(k in n for k in ('pdf', 'xps', 'onenote', 'fax'))
+
+def factors_from_measurement(meas_x, meas_y, ref_x=CAL_REF_X, ref_y=CAL_REF_Y):
+    """Measured length on paper → scale factor that makes the next print exact."""
+    return ref_x / float(meas_x), ref_y / float(meas_y)
+
+def get_calibration(name):
+    if not name: return None
+    s = _settings(); k = _cal_key(name)
+    if s.value(k + '/printer') != name: return None
+    try:
+        return {'printer': name, 'sx': float(s.value(k + '/sx')), 'sy': float(s.value(k + '/sy')),
+                'meas_x': float(s.value(k + '/meas_x')), 'meas_y': float(s.value(k + '/meas_y')),
+                'date': str(s.value(k + '/date', ''))}
+    except (TypeError, ValueError):
+        return None
+
+def set_calibration(name, meas_x, meas_y):
+    sx, sy = factors_from_measurement(meas_x, meas_y)
+    if abs(sx - 1) > CAL_LIMIT or abs(sy - 1) > CAL_LIMIT:
+        raise ValueError('Correction larger than 5 % — reprint the test page at Actual size (100 %).')
+    s = _settings(); k = _cal_key(name)
+    for key, val in (('printer', name), ('sx', sx), ('sy', sy), ('meas_x', meas_x), ('meas_y', meas_y),
+                     ('date', datetime.date.today().isoformat())):
+        s.setValue(f'{k}/{key}', val)
+    s.sync()
+    return sx, sy
+
+def clear_calibration(name):
+    s = _settings(); s.remove(_cal_key(name)); s.sync()
+
+def calibration_for(ptr):
+    """(sx, sy, status text) to use for this printer."""
+    if is_virtual_printer(ptr):
+        return 1.0, 1.0, 'PDF output: exact 1:1 (print the PDF at Actual size)'
+    c = get_calibration(ptr.printerName())
+    if not c:
+        return 1.0, 1.0, f'Printer "{ptr.printerName()}" NOT calibrated: measure the 100 mm line'
+    return c['sx'], c['sy'], (f'Calibrated for "{c["printer"]}": X x{c["sx"]:.4f}  Y x{c["sy"]:.4f}  ({c["date"]})')
+
+def paint_calibration_page(ptr, ref_x=CAL_REF_X, ref_y=CAL_REF_Y):
+    """Uncorrected test page: 200 mm horizontal and 150 mm vertical rulers with 1/5/10 mm ticks."""
+    p = QPainter(ptr)
+    mx, my = ptr.logicalDpiX() / 25.4, ptr.logicalDpiY() / 25.4
+    ph_mm = ptr.pageRect(QPrinter.DevicePixel).height() / my
+    if ph_mm < ref_y + 32: ref_y = 100.0
+    x0, y0 = 30.0, 22.0                          # horizontal ruler origin (mm)
+    vx, vy0 = 15.0, 30.0                         # vertical ruler origin (mm)
+    pen = QPen(QColor('#000000'), 0.25 * mx, Qt.SolidLine, Qt.FlatCap); p.setPen(pen)
+    p.drawLine(QPointF(x0 * mx, y0 * my), QPointF((x0 + ref_x) * mx, y0 * my))
+    fn = QFont(UI_FONT); fn.setPixelSize(int(2.4 * my)); p.setFont(fn)
+    for i in range(int(ref_x) + 1):
+        L = 6 if i % 10 == 0 else (4 if i % 5 == 0 else 2.2)
+        p.drawLine(QPointF((x0 + i) * mx, y0 * my), QPointF((x0 + i) * mx, (y0 + L) * my))
+        if i % 10 == 0:
+            p.drawText(QRectF((x0 + i - 5) * mx, (y0 + 6.5) * my, 10 * mx, 3.5 * my), Qt.AlignCenter, str(i))
+    p.drawLine(QPointF(vx * mx, vy0 * my), QPointF(vx * mx, (vy0 + ref_y) * my))
+    for i in range(int(ref_y) + 1):
+        L = 6 if i % 10 == 0 else (4 if i % 5 == 0 else 2.2)
+        p.drawLine(QPointF(vx * mx, (vy0 + i) * my), QPointF((vx + L) * mx, (vy0 + i) * my))
+        if i % 10 == 0:
+            p.drawText(QRectF((vx + 6.5) * mx, (vy0 + i - 1.75) * my, 10 * mx, 3.5 * my), Qt.AlignLeft | Qt.AlignVCenter, str(i))
+    ft = QFont(UI_FONT); ft.setPixelSize(int(4.2 * my)); ft.setBold(True); p.setFont(ft)
+    p.drawText(QPointF(40 * mx, 50 * my), 'JackStrip printer calibration')
+    fb = QFont(UI_FONT); fb.setPixelSize(int(3.0 * my)); p.setFont(fb)
+    lines = [f'Printer: {ptr.printerName()}', f'Date: {datetime.date.today().isoformat()}', '',
+             f'1. This page must be printed at ACTUAL SIZE / 100 % (no "Fit to page").',
+             f'2. Measure the HORIZONTAL ruler from 0 to {int(ref_x)} with a steel rule or caliper.',
+             f'3. Measure the VERTICAL ruler from 0 to {int(ref_y)}.',
+             '4. Enter both values (to 0.1 mm) in JackStrip > Calibrate printer, then Save.',
+             '', 'Every later print on this printer is corrected automatically.']
+    for k, t in enumerate(lines):
+        p.drawText(QPointF(40 * mx, (58 + k * 5.2) * my), t)
+    p.end()
+    return ref_x, ref_y
+
+
+class CalibrationDialog(QDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle('Printer calibration'); self.resize(560, 470)
+        self.ref_x, self.ref_y = CAL_REF_X, CAL_REF_Y
+        lay = QVBoxLayout(self); lay.setContentsMargins(18, 16, 18, 16); lay.setSpacing(12)
+        intro = QLabel('Printers often scale by 0.3–1 % even at "Actual size". Print the test page, measure the two '
+                       'rulers, and JackStrip will correct every later print on that printer.')
+        intro.setWordWrap(True); lay.addWidget(intro)
+        form = QFormLayout(); form.setSpacing(10)
+        self.cmb = QComboBox(); self.cmb.addItems(QPrinterInfo.availablePrinterNames() or ['(no printer found)'])
+        dflt = QPrinterInfo.defaultPrinterName()
+        if dflt: self.cmb.setCurrentText(dflt)
+        self.cmb.currentTextChanged.connect(self._refresh)
+        form.addRow('Printer:', self.cmb)
+        self.lbl_state = QLabel(); self.lbl_state.setWordWrap(True); form.addRow('Current:', self.lbl_state)
+        self.b_test = QPushButton('🖨  Print test page'); self.b_test.clicked.connect(self._print_test)
+        form.addRow('Step 1:', self.b_test)
+        self.sp_x = QDoubleSpinBox(); self.sp_x.setDecimals(2); self.sp_x.setSingleStep(0.1); self.sp_x.setSuffix(' mm')
+        self.sp_y = QDoubleSpinBox(); self.sp_y.setDecimals(2); self.sp_y.setSingleStep(0.1); self.sp_y.setSuffix(' mm')
+        self._set_ranges()
+        self.sp_x.valueChanged.connect(self._preview); self.sp_y.valueChanged.connect(self._preview)
+        self.lbl_x = QLabel(); self.lbl_y = QLabel()
+        form.addRow('Step 2:', self.lbl_x); form.addRow('', self.sp_x)
+        form.addRow('', self.lbl_y); form.addRow('', self.sp_y)
+        self.lbl_res = QLabel(); self.lbl_res.setWordWrap(True); form.addRow('Result:', self.lbl_res)
+        lay.addLayout(form)
+        btns = QDialogButtonBox()
+        self.b_save = btns.addButton('Save calibration', QDialogButtonBox.AcceptRole); self.b_save.setObjectName('Primary')
+        self.b_reset = btns.addButton('Remove calibration', QDialogButtonBox.ResetRole); self.b_reset.setObjectName('Danger')
+        btns.addButton(QDialogButtonBox.Close)
+        self.b_save.clicked.connect(self._save); self.b_reset.clicked.connect(self._reset); btns.rejected.connect(self.reject)
+        lay.addWidget(btns)
+        self._refresh()
+
+    def _set_ranges(self):
+        self.sp_x.setRange(self.ref_x * 0.9, self.ref_x * 1.1); self.sp_x.setValue(self.ref_x)
+        self.sp_y.setRange(self.ref_y * 0.9, self.ref_y * 1.1); self.sp_y.setValue(self.ref_y)
+
+    def _refresh(self):
+        name = self.cmb.currentText(); c = get_calibration(name)
+        virtual = any(k in name.lower() for k in ('pdf', 'xps', 'onenote', 'fax'))
+        if virtual:
+            self.lbl_state.setText('Virtual printer: output is an exact 1:1 file, no calibration needed.')
+        elif c:
+            self.lbl_state.setText(f'<span style="color:#22C55E">Calibrated {c["date"]}</span>: X ×{c["sx"]:.4f}, Y ×{c["sy"]:.4f} '
+                                   f'(measured {c["meas_x"]:.2f} / {c["meas_y"]:.2f} mm)')
+        else:
+            self.lbl_state.setText('<span style="color:#FFC233">Not calibrated</span>')
+        for w in (self.b_test, self.sp_x, self.sp_y, self.b_save): w.setEnabled(not virtual)
+        self.b_reset.setEnabled(bool(c))
+        self.lbl_x.setText(f'Measured length of the {int(self.ref_x)} mm horizontal ruler:')
+        self.lbl_y.setText(f'Measured length of the {int(self.ref_y)} mm vertical ruler:')
+        self._preview()
+
+    def _preview(self):
+        sx, sy = factors_from_measurement(self.sp_x.value(), self.sp_y.value(), self.ref_x, self.ref_y)
+        dev = max(abs(sx - 1), abs(sy - 1))
+        txt = f'Correction X ×{sx:.4f} ({(sx - 1) * 100:+.2f} %), Y ×{sy:.4f} ({(sy - 1) * 100:+.2f} %)'
+        if dev > CAL_LIMIT:
+            txt += '<br><span style="color:#EF4444">Over 5 %: the page was not printed at Actual size. Reprint.</span>'
+        elif dev > CAL_WARN:
+            txt += '<br><span style="color:#FFC233">Over 3 %: check that "Fit to page" was off.</span>'
+        self.lbl_res.setText(txt)
+        self.b_save.setEnabled(dev <= CAL_LIMIT and self.b_test.isEnabled())
+
+    def _print_test(self):
+        ptr = QPrinter(QPrinter.HighResolution); ptr.setPrinterName(self.cmb.currentText())
+        ptr.setPageSize(QPageSize(QPageSize.A4)); ptr.setPageOrientation(QPageLayout.Landscape)
+        dlg = QPrintDialog(ptr, self); dlg.setWindowTitle('Print calibration page (Actual size / 100 %)')
+        if dlg.exec() == QDialog.Accepted:
+            self.cmb.setCurrentText(ptr.printerName())
+            self.ref_x, self.ref_y = paint_calibration_page(ptr)
+            self._set_ranges(); self._refresh()
+
+    def _save(self):
+        try:
+            sx, sy = set_calibration(self.cmb.currentText(), self.sp_x.value(), self.sp_y.value())
+        except ValueError as e:
+            QMessageBox.warning(self, 'Calibration', str(e)); return
+        self._refresh()
+        QMessageBox.information(self, 'Calibration saved',
+                                f'Saved for "{self.cmb.currentText()}": X ×{sx:.4f}, Y ×{sy:.4f}.\n'
+                                'Print a project and check its 100 mm line to confirm.')
+
+    def _reset(self):
+        clear_calibration(self.cmb.currentText()); self._refresh()
+
 def apply_theme(app):
     """Fusion + dark palette (covers native dialogs: print preview, colour picker, message boxes) + QSS."""
     global UI_FONT
@@ -403,7 +588,47 @@ VERIFIED_TEMPLATES = {
     'Canare 48MCK-H 1RU - 48ch 12G Micro':        _canare(48, 8.7, 426.0, 6.2),
     'Canare 48MC 1RU - 48ch Micro DIN':           _canare(48, 8.7, 426.0, 8.5),
 }
+# 📏 Original factory templates: the author states these are real-world dimensions, not estimates.
+_ORIGINAL_SRC = 'Original JackStrip factory template — real-world dimensions per author (not manufacturer-published).'
+for _n, _t in DEFAULT_TEMPLATES.items():
+    _t.setdefault('confidence', 'measured'); _t.setdefault('source', _ORIGINAL_SRC)
+for _t in VERIFIED_TEMPLATES.values():
+    _t['confidence'] = 'manufacturer'
 DEFAULT_TEMPLATES.update(VERIFIED_TEMPLATES)   # factory templates: protected from deletion
+
+# ─────────────────────────────────────────────────────────────
+# 🎯 Confidence levels — how much each template's dimensions can be trusted
+# ─────────────────────────────────────────────────────────────
+CONF_LEVELS = {
+    'manufacturer': ('✅', 'Manufacturer data', '#22C55E'),
+    'measured':     ('📏', 'Measured', '#22D3EE'),
+    'estimated':    ('⚠️', 'Estimated / unverified', '#FFC233'),
+    'modified':     ('✏️', 'Modified in this project', '#FFC233'),
+}
+TRUSTED_LEVELS = ('manufacturer', 'measured')
+_DIM_KEYS = (('label_width', 'label_width'), ('label_height', 'label_height'), ('spacing', 'spacing'),
+             ('center_gap', 'center_gap'), ('side_margin', 'side_margin'))
+
+def template_confidence(t):
+    """Level of a template dict. Unknown provenance (older custom templates) = estimated."""
+    lvl = t.get('confidence')
+    if lvl in CONF_LEVELS: return lvl
+    return 'manufacturer' if t.get('verified') else 'estimated'
+
+def conf_label(level, with_icon=True):
+    icon, text, _ = CONF_LEVELS.get(level, CONF_LEVELS['estimated'])
+    return f'{icon} {text}' if with_icon else text
+
+def conf_color(level):
+    return CONF_LEVELS.get(level, CONF_LEVELS['estimated'])[2]
+
+def derive_confidence(c, library):
+    """For projects/Excel files without a stored level: compare the bay with its library template."""
+    t = library.get(c.panel_model)
+    if not t: return 'estimated', ''
+    same = all(abs(float(getattr(c, a)) - float(t.get(k, -999))) < 0.005 for k, a in _DIM_KEYS) \
+        and int(t.get('ports', -1)) == int(c.ports_count) and int(t.get('rows', 2)) == int(c.rows_count)
+    return (template_confidence(t), t.get('source', '')) if same else ('modified', '')
 
 def get_resource_path(relative_path):
     """دالة استخراج الملفات المدمجة للنسخة البورتابل (PyInstaller)"""
@@ -429,12 +654,14 @@ def load_library():
         try:
             with open(ENCRYPTED_DB_FILE, 'r', encoding='utf-8') as f:
                 sv = decrypt_data(f.read())
-                if sv: lib.update(sv)
+                # factory templates always come from the code (keeps their confidence/source); file adds custom ones
+                if sv: lib.update({k: v for k, v in sv.items() if k not in DEFAULT_TEMPLATES})
         except: pass
     return lib
 
 def save_library(lib):
-    with open(ENCRYPTED_DB_FILE, 'w', encoding='utf-8') as f: f.write(encrypt_data(lib))
+    custom = {k: v for k, v in lib.items() if k not in DEFAULT_TEMPLATES}   # only user templates are stored
+    with open(ENCRYPTED_DB_FILE, 'w', encoding='utf-8') as f: f.write(encrypt_data(custom))
 
 # ─────────────────────────────────────────────────────────────
 # 🛡️ Phase-1 helpers: safe data handling & span normalisation
@@ -559,14 +786,27 @@ class AddTemplateDialog(QDialog):
         form.addRow('Rows:', self.rows_spin); form.addRow('Category:', self.cat_combo)
         form.addRow('Total Span:', self.ts_spin); form.addRow('Label Width:', self.w_spin)
         form.addRow('Label Height:', self.h_spin); form.addRow('Center Gap:', self.g_spin)
-        form.addRow('Side Margins:', self.m_spin); layout.addLayout(form)
+        form.addRow('Side Margins:', self.m_spin)
+        self.conf_combo = QComboBox()
+        for lvl in ('measured', 'manufacturer', 'estimated'):
+            self.conf_combo.addItem(conf_label(lvl), lvl)
+        self.src_edit = QLineEdit(); self.src_edit.setPlaceholderText('e.g. "Caliper on unit #2, 18-12-2026" or datasheet URL')
+        form.addRow('Data confidence:', self.conf_combo); form.addRow('Source / notes:', self.src_edit)
+        layout.addLayout(form)
         for sp in (self.ts_spin, self.w_spin, self.h_spin, self.g_spin, self.m_spin): sp.setSuffix(' mm')
         layout.setContentsMargins(16, 16, 16, 16); layout.setSpacing(12); form.setSpacing(10)
 
         btns = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         btns.button(QDialogButtonBox.Ok).setObjectName('Primary')
-        btns.accepted.connect(self.accept); btns.rejected.connect(self.reject)
+        btns.accepted.connect(self._check); btns.rejected.connect(self.reject)
         layout.addWidget(btns)
+
+    def _check(self):
+        if self.conf_combo.currentData() in TRUSTED_LEVELS and not self.src_edit.text().strip():
+            QMessageBox.warning(self, 'Source required',
+                                'Measured or manufacturer data needs a source (who/how measured, or the datasheet).')
+            return
+        self.accept()
 
     def get_template_data(self):
         p = self.ports_spin.value(); t = self.ts_spin.value()
@@ -574,11 +814,13 @@ class AddTemplateDialog(QDialog):
             'ports': p, 'rows': self.rows_spin.value(), 'category': self.cat_combo.currentText(),
             'label_width': self.w_spin.value(), 'label_height': self.h_spin.value(),
             'spacing': t/p if p>0 else 8.5, 'total_length': round(t + self.g_spin.value() + (2*self.m_spin.value()), 1),
-            'center_gap': self.g_spin.value(), 'side_margin': self.m_spin.value()
+            'center_gap': self.g_spin.value(), 'side_margin': self.m_spin.value(),
+            'confidence': self.conf_combo.currentData(), 'source': self.src_edit.text().strip(),
+            'recorded': datetime.date.today().isoformat()
         }
 
 class FineTuneDialog(QDialog):
-    def __init__(self, w_val, h_val, p_val, g_val, m_val, parent=None):
+    def __init__(self, w_val, h_val, p_val, g_val, m_val, parent=None, confidence='estimated', source='', can_save_library=False):
         super().__init__(parent)
         self.setWindowTitle('Fine-Tune Physical Dimensions'); self.resize(400, 400)
         layout = QVBoxLayout(self)
@@ -595,7 +837,18 @@ class FineTuneDialog(QDialog):
 
         form.addRow('Label Width:', self.w_spin); form.addRow('Label Height:', self.h_spin)
         form.addRow('Jack Pitch:', self.p_spin); form.addRow('Center Gap:', self.g_spin)
-        form.addRow('Side Margins:', self.m_spin); layout.addLayout(form)
+        form.addRow('Side Margins:', self.m_spin)
+        self.conf_combo = QComboBox()
+        for lvl in ('measured', 'estimated'):
+            self.conf_combo.addItem(conf_label(lvl), lvl)
+        self.orig_conf = confidence
+        self.conf_combo.setCurrentIndex(0 if confidence in TRUSTED_LEVELS else 1)
+        self.src_edit = QLineEdit(source); self.src_edit.setPlaceholderText('Who measured, how, when')
+        self.chk_lib = QCheckBox('Also update this custom template in the library'); self.chk_lib.setEnabled(can_save_library)
+        if not can_save_library: self.chk_lib.setToolTip('Factory templates are protected; changes apply to this bay only.')
+        form.addRow('Data confidence:', self.conf_combo); form.addRow('Source / notes:', self.src_edit); form.addRow('', self.chk_lib)
+        self._orig = (w_val, h_val, p_val, g_val, m_val)
+        layout.addLayout(form)
         for sp in (self.w_spin, self.h_spin, self.p_spin, self.g_spin, self.m_spin): sp.setSuffix(' mm')
         layout.setContentsMargins(16, 16, 16, 16); layout.setSpacing(12); form.setSpacing(10)
 
@@ -606,6 +859,18 @@ class FineTuneDialog(QDialog):
 
     def get_values(self):
         return self.w_spin.value(), self.h_spin.value(), self.p_spin.value(), self.g_spin.value(), self.m_spin.value()
+
+    def changed(self):
+        return any(abs(a - b) > 0.0049 for a, b in zip(self.get_values(), self._orig))
+
+    def result_confidence(self):
+        """Level after editing: user-confirmed measurement, untouched original, or 'modified'."""
+        chosen = self.conf_combo.currentData()
+        if chosen == 'measured' and self.src_edit.text().strip() and (self.changed() or self.orig_conf != 'manufacturer'):
+            return 'measured', self.src_edit.text().strip()
+        if not self.changed():
+            return self.orig_conf, self.src_edit.text().strip()
+        return 'modified', ''
 
 class PatchPanelCanvas(QWidget):
     selectionChanged = Signal()
@@ -639,6 +904,7 @@ class PatchPanelCanvas(QWidget):
         self.sel_a1, self.sel_a2, self.sel_b1, self.sel_b2 = set(), set(), set(), set()
         
         self._font_cache = {}
+        self.confidence, self.conf_source = 'estimated', ''
         self._hover = None          # ('a1'|'a2'|'b1'|'b2', index) under the mouse
 
     def calc_font(self, text, rect, painter, f_fam, f_sz, bld, itl):
@@ -960,7 +1226,7 @@ class SingleBayTab(QWidget):
         c = self.canvas
         wm = (c.ports_count * c.spacing) + c.center_gap + (2 * c.side_margin)
         n = len(c.sel_a1) + len(c.sel_a2) + len(c.sel_b1) + len(c.sel_b2)
-        return (f'{c.bay_id}   ·   {c.panel_model}   ·   {c.category}   ·   {c.rows_count} × {c.ports_count} ports   ·   strip {wm:.1f} mm'
+        return (f'{c.bay_id}   ·   {c.panel_model}   ·   {conf_label(c.confidence)}   ·   {c.category}   ·   {c.rows_count} × {c.ports_count} ports   ·   strip {wm:.1f} mm'
                 + (f'   ·   {n} label(s) selected' if n else ''))
 
     def combo_refresh(self):
@@ -969,8 +1235,10 @@ class SingleBayTab(QWidget):
         self.cmb_mod.blockSignals(True)
         self.cmb_mod.clear(); self.cmb_mod.addItems(list(self.library.keys()))
         for i in range(self.cmb_mod.count()):
-            src = self.library.get(self.cmb_mod.itemText(i), {}).get('source')
-            if src: self.cmb_mod.setItemData(i, '✅ Verified · ' + src, Qt.ToolTipRole)
+            t = self.library.get(self.cmb_mod.itemText(i), {})
+            lvl = template_confidence(t)
+            self.cmb_mod.setItemData(i, color_swatch(conf_color(lvl), 10), Qt.DecorationRole)
+            self.cmb_mod.setItemData(i, conf_label(lvl) + (' · ' + t['source'] if t.get('source') else ''), Qt.ToolTipRole)
         if cur:
             if self.cmb_mod.findText(cur) < 0:
                 self.cmb_mod.addItem(cur)   # model lives only in the project (deleted / imported) — keep it visible
@@ -991,15 +1259,27 @@ class SingleBayTab(QWidget):
             c.category, c.label_width, c.label_height = t.get('category', 'Audio'), t.get('label_width', 8.5), t.get('label_height', 9.0)
             c.spacing, c.center_gap, c.side_margin = t.get('spacing', 8.5), t.get('center_gap', 0.0), t.get('side_margin', 5.0)
             c.total_length = t.get('total_length', 415.0)
+            c.confidence, c.conf_source = template_confidence(t), t.get('source', '')
             c.clear_selection(); c.normalize(); self.sync_toolbar(); c.update()
 
     def open_tune(self):
         c = self.canvas
-        d = FineTuneDialog(c.label_width, c.label_height, c.spacing, c.center_gap, c.side_margin, self)
+        custom = c.panel_model in self.library and c.panel_model not in DEFAULT_TEMPLATES
+        d = FineTuneDialog(c.label_width, c.label_height, c.spacing, c.center_gap, c.side_margin, self,
+                           confidence=c.confidence, source=c.conf_source, can_save_library=custom)
         if d.exec() == QDialog.Accepted:
             w, h, p, g, m = d.get_values()
             c.label_width, c.label_height, c.spacing, c.center_gap, c.side_margin = w, h, p, g, m
             c.total_length = round((c.ports_count * p) + g + (2 * m), 1)
+            c.confidence, c.conf_source = d.result_confidence()
+            if custom and d.chk_lib.isChecked():
+                t = self.library[c.panel_model]
+                t.update({'label_width': w, 'label_height': h, 'spacing': p, 'center_gap': g, 'side_margin': m,
+                          'total_length': c.total_length, 'confidence': c.confidence, 'source': c.conf_source,
+                          'recorded': datetime.date.today().isoformat()})
+                save_library(self.library)
+                win = self.window()
+                for b in getattr(win, 'bays', [self]): b.combo_refresh()
             c.normalize(); c.update(); self.sync_toolbar()   # gap may have appeared → split any merge that now crosses it
 
     def _apply(self, k, v):
@@ -1090,7 +1370,10 @@ class SingleBayTab(QWidget):
         else:
             self.lbl_port.setText("Nothing selected")
             self.edit_txt.blockSignals(True); self.edit_txt.clear(); self.edit_txt.blockSignals(False)
-        self.lbl_view.setText(f'{c.bay_id}  ·  {c.panel_model}')
+        self.lbl_view.setTextFormat(Qt.RichText)
+        self.lbl_view.setText(f'{c.bay_id}  ·  {c.panel_model}&nbsp;&nbsp;&nbsp;<span style="color:{conf_color(c.confidence)}; font-weight:600;">'
+                              f'{conf_label(c.confidence)}</span>')
+        self.lbl_view.setToolTip(c.conf_source or conf_label(c.confidence, False))
         self.statusChanged.emit()
 
     def upd_txt(self, text):
@@ -1142,7 +1425,7 @@ class JackStripApp(QMainWindow):
         brand.addWidget(logo_label(42, self.devicePixelRatioF()))
         bt = QVBoxLayout(); bt.setSpacing(0)
         b1 = QLabel('Jack<span style="color:#22D3EE;">Strip</span>'); b1.setObjectName('Brand'); b1.setTextFormat(Qt.RichText)
-        b2 = QLabel(f'Express PRO  ·  {APP_VERSION}  ·  Patchbay Label Studio'); b2.setObjectName('BrandSub')
+        b2 = QLabel(f'Express PRO  ·  {APP_VERSION}'); b2.setObjectName('BrandSub')
         bt.addWidget(b1); bt.addWidget(b2); brand.addLayout(bt)
         bw = QWidget(); bw.setLayout(brand)
 
@@ -1160,6 +1443,7 @@ class JackStripApp(QMainWindow):
         b_add = btn('➕  Add panel', self.add_tmpl, 'Add a custom panel template to the library')
         b_del = btn('🗑  Delete model', self.del_tmpl, 'Delete the current tab\'s custom template from the library', obj='Danger')
         b_prv = btn('🖨  Print / Export PDF', self.prv, 'Print preview, print or save as PDF', obj='Primary', shortcut='Ctrl+P')
+        b_cal = btn('📐  Calibrate', self.calibrate, 'Calibrate a printer so prints are exact (per printer)')
 
         self.sp_b = QSpinBox(); self.sp_b.setRange(1, MAX_BAYS); self.sp_b.setMinimumWidth(70)
         self.sp_b.setToolTip('Number of patch bays in this project'); self.sp_b.valueChanged.connect(self.upd_bays)
@@ -1169,7 +1453,7 @@ class JackStripApp(QMainWindow):
         fb.addWidget(tool_group('Excel', [b_i, b_e])); fb.addWidget(v_sep())
         fb.addWidget(tool_group('Template library', [b_add, b_del])); fb.addWidget(v_sep())
         fb.addWidget(tool_group('Bays', [self.sp_b]))
-        fb.addStretch(); fb.addWidget(b_prv, 0, Qt.AlignBottom)
+        fb.addStretch(); fb.addWidget(tool_group('Output', [b_cal, b_prv]))
         ml.addWidget(top)
 
         # ── Body ────────────────────────────────────────────────
@@ -1194,10 +1478,19 @@ class JackStripApp(QMainWindow):
             QShortcut(QKeySequence(seq), self, fn)
         self.update_status()
 
+    def calibrate(self):
+        CalibrationDialog(self).exec()
+        self.update_status()
+
     def update_status(self):
         t = self.tw.currentWidget()
         self.lbl_status.setText(t.status_text() if t else '')
-        self.lbl_lib.setText(f'Template library: {len(self.library)} models')
+        dflt = QPrinterInfo.defaultPrinterName()
+        cal = get_calibration(dflt) if dflt else None
+        if not dflt: cal_txt = '🖨 no printer'
+        elif any(k in dflt.lower() for k in ('pdf', 'xps', 'onenote', 'fax')): cal_txt = f'🖨 {dflt}: file output, exact 1:1'
+        else: cal_txt = f'🖨 {dflt}: ' + ('calibrated ✓' if cal else 'not calibrated (📐 Calibrate)')
+        self.lbl_lib.setText(f'{cal_txt}   ·   Template library: {len(self.library)} models')
 
     def closeEvent(self, event: QCloseEvent):
         reply = QMessageBox.question(self, 'Confirm Exit', 'Do you want to save changes before exiting?', QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
@@ -1262,13 +1555,14 @@ class JackStripApp(QMainWindow):
     def sv_p(self):
         fp, _ = QFileDialog.getSaveFileName(self, 'Save', '', 'JackStrip project (*.jackstrip);;Legacy PatchCAD project (*.patchcad)')
         if fp:
-            d = {'app': 'JackStrip', 'version': '9.6', 'bays': []}
+            d = {'app': 'JackStrip', 'version': '9.7', 'bays': []}
             for t in self.bays:
                 c = t.canvas
                 d['bays'].append({
                     'mod': c.panel_model, 'cat': c.category, 'pc': c.ports_count, 'rc': c.rows_count,
                     'lw': c.label_width, 'lh': c.label_height, 'sp': c.spacing, 
                     'cg': c.center_gap, 'sm': c.side_margin, 'tl': c.total_length,
+                    'conf': c.confidence, 'src': c.conf_source,
                     'A_md': c.A_mod, 'B_md': c.B_mod, 'A_col': c.A_col, 'B_col': c.B_col,
                     'A1_txt': c.A_l1_txt, 'A1_sp': c.A_l1_sp, 'A1_f': c.A_l1_fn, 'A1_s': c.A_l1_sz, 'A1_b': c.A_l1_bd, 'A1_i': c.A_l1_it,
                     'A2_txt': c.A_l2_txt, 'A2_sp': c.A_l2_sp, 'A2_f': c.A_l2_fn, 'A2_s': c.A_l2_sz, 'A2_b': c.A_l2_bd, 'A2_i': c.A_l2_it,
@@ -1310,6 +1604,10 @@ class JackStripApp(QMainWindow):
                     c.center_gap = safe_float(x.get('cg'), 15.0)
                     c.side_margin = safe_float(x.get('sm'), 10.0)
                     c.total_length = safe_float(x.get('tl'), 438.0)
+                    if x.get('conf') in CONF_LEVELS:
+                        c.confidence, c.conf_source = x['conf'], safe_str(x.get('src'), '')
+                    else:                                        # older files: compare with the library template
+                        c.confidence, c.conf_source = derive_confidence(c, self.library)
 
                     # 🛡️ every per-port list is padded/trimmed to 96 so short or hand-edited files can't crash
                     for key, attr in self.PROJECT_LIST_KEYS:
@@ -1341,8 +1639,8 @@ class JackStripApp(QMainWindow):
                                   'B L1 Txt': c.B_l1_txt[:c.ports_count], 'B L1 Spn': c.B_l1_sp[:c.ports_count], 'B L1 Fnt': c.B_l1_fn[:c.ports_count], 'B L1 Sz': c.B_l1_sz[:c.ports_count], 'B L1 Bld': c.B_l1_bd[:c.ports_count], 'B L1 Itl': c.B_l1_it[:c.ports_count],
                                   'B L2 Txt': c.B_l2_txt[:c.ports_count], 'B L2 Spn': c.B_l2_sp[:c.ports_count], 'B L2 Fnt': c.B_l2_fn[:c.ports_count], 'B L2 Sz': c.B_l2_sz[:c.ports_count], 'B L2 Bld': c.B_l2_bd[:c.ports_count], 'B L2 Itl': c.B_l2_it[:c.ports_count]})
                     pd.DataFrame(d).to_excel(w, sheet_name=f'PB_{i+1:02d}', index=False)
-                    p_d = {'Parameter': ['Bay ID', 'Model', 'Category', 'Ports', 'Rows', 'L_W', 'L_H', 'Pitch', 'Gap', 'Margin', 'Length'],
-                           'Value': [c.bay_id, c.panel_model, c.category, c.ports_count, c.rows_count, c.label_width, c.label_height, c.spacing, c.center_gap, c.side_margin, c.total_length]}
+                    p_d = {'Parameter': ['Bay ID', 'Model', 'Category', 'Ports', 'Rows', 'L_W', 'L_H', 'Pitch', 'Gap', 'Margin', 'Length', 'Confidence', 'Source'],
+                           'Value': [c.bay_id, c.panel_model, c.category, c.ports_count, c.rows_count, c.label_width, c.label_height, c.spacing, c.center_gap, c.side_margin, c.total_length, c.confidence, c.conf_source]}
                     pd.DataFrame(p_d).to_excel(w, sheet_name=f'Params_{i+1:02d}', index=False)
             QMessageBox.information(self, 'Success', 'Exported!')
         except Exception as e: QMessageBox.critical(self, 'Error', str(e))
@@ -1385,6 +1683,9 @@ class JackStripApp(QMainWindow):
                     c.center_gap = safe_float(p.get('Gap'), c.center_gap)
                     c.side_margin = safe_float(p.get('Margin'), c.side_margin)
                     c.total_length = safe_float(p.get('Length'), c.total_length)
+                    lvl = safe_str(p.get('Confidence'), '')
+                    if lvl in CONF_LEVELS: c.confidence, c.conf_source = lvl, safe_str(p.get('Source'), '')
+                    else: c.confidence, c.conf_source = derive_confidence(c, self.library)
 
                 rows = ['A', 'B'] if c.rows_count == 2 else ['A']
                 for i, r in df.iterrows():
@@ -1409,8 +1710,21 @@ class JackStripApp(QMainWindow):
             QMessageBox.information(self, 'Success', 'Imported!')
         except Exception as e: QMessageBox.critical(self, 'Error', str(e))
 
+    def untrusted_bays(self):
+        return [t.canvas for t in self.bays if t.canvas.confidence not in TRUSTED_LEVELS]
+
     def prv(self):
         if not self.bays: return
+        weak = self.untrusted_bays()
+        if weak:
+            lines = '\n'.join(f'• {c.bay_id}: {c.panel_model} ({conf_label(c.confidence)})' for c in weak[:12])
+            more = f'\n… and {len(weak) - 12} more' if len(weak) > 12 else ''
+            r = QMessageBox.question(self, 'Unverified dimensions',
+                f'{len(weak)} bay(s) use dimensions that are not manufacturer data or a recorded measurement:\n\n'
+                f'{lines}{more}\n\nLabels may not line up. Print a single test strip first, or confirm the '
+                'dimensions in ⚙ Adjust (Data confidence = Measured).\n\nContinue to print preview?',
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+            if r != QMessageBox.Yes: return
         ptr = QPrinter(QPrinter.HighResolution)
         ptr.setPageSize(QPageSize(QPageSize.A4))
         ptr.setPageOrientation(QPageLayout.Landscape)
@@ -1425,10 +1739,12 @@ class JackStripApp(QMainWindow):
 
     def r_pr(self, ptr):
         ptr_p = QPainter(ptr)
-        mx, my = ptr.logicalDpiX() / 25.4, ptr.logicalDpiY() / 25.4
+        cal_sx, cal_sy, cal_status = calibration_for(ptr)       # 📐 per-printer correction (1.0 for PDF)
+        mx, my = ptr.logicalDpiX() / 25.4 * cal_sx, ptr.logicalDpiY() / 25.4 * cal_sy
         pw, ph = ptr.pageRect(QPrinter.DevicePixel).width(), ptr.pageRect(QPrinter.DevicePixel).height()
         pw_mm = pw / mx
         dev = ptr_p.device()
+        self._last_calibration = (cal_sx, cal_sy, cal_status)
         overflow = []          # 🛡️ labels whose text cannot fit — reported to the user, never silently clipped
 
         yc = 10 * my
@@ -1441,13 +1757,15 @@ class JackStripApp(QMainWindow):
         ptr_p.setPen(QPen(QColor('#000000'), 0.4 * mx, Qt.SolidLine, Qt.FlatCap))   # 0.4 mm, flat ends keep the length exact
         ptr_p.drawLine(QPointF(20*mx, yc), QPointF(120*mx, yc))      # exactly 100 mm
         f_calib = QFont(UI_FONT); f_calib.setPixelSize(int(3*my)); ptr_p.setFont(f_calib)
-        ptr_p.drawText(int(125*mx), int(yc), "<- 10cm CALIBRATION. USE 'ACTUAL SIZE' (100%) IN PRINTER SETTINGS.")
+        ptr_p.drawText(int(125*mx), int(yc - 1*my), "<- 100 mm CHECK LINE · print at ACTUAL SIZE (100 %)")
+        f_cs = QFont(UI_FONT); f_cs.setPixelSize(int(2.4*my)); ptr_p.setFont(f_cs)
+        ptr_p.drawText(int(125*mx), int(yc + 3*my), cal_status)
         yc += 15 * my
 
         def make_font(fam, sz, bold, italic, text, rect, max_mm, tag):
             f = QFont(fam); f.setBold(bold); f.setItalic(italic)
             if sz > 0:
-                f.setPointSizeF(float(sz))      # 🛡️ true typographic points on the printer (was sz*my/3 ≈ 5.5% small)
+                f.setPixelSize(max(1, round(float(sz) / 72.0 * 25.4 * my)))   # true points, incl. printer calibration
                 fm = QFontMetricsF(f, dev)
                 if fm.horizontalAdvance(text) > rect.width() * 0.98 or fm.height() > rect.height() * 1.02:
                     overflow.append(tag)
@@ -1499,6 +1817,10 @@ class JackStripApp(QMainWindow):
                 ptr_p.setPen(QPen(QColor('#000000'), 1))
                 f_tit = QFont(UI_FONT); f_tit.setPixelSize(int(3*my)); f_tit.setBold(True); ptr_p.setFont(f_tit)
                 ptr_p.drawText(int(sx), int(dy), f'{c.bay_id} {pti}'.strip())
+                f_meta = QFont(UI_FONT); f_meta.setPixelSize(int(2.3*my)); ptr_p.setFont(f_meta)
+                ptr_p.setPen(QPen(QColor('#555555'), 1))
+                ptr_p.drawText(int(sx + 40*mx), int(dy), f'{c.panel_model}   ·   {conf_label(c.confidence, False)}')
+                ptr_p.setPen(QPen(QColor('#000000'), 1))
                 dy += 5 * my
 
                 for r in range(c.rows_count):

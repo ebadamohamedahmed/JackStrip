@@ -15,6 +15,8 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.chdir(tempfile.mkdtemp())          # keep any template-library file out of the repo
+from PySide6.QtCore import QSettings  # noqa: E402
+QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, os.getcwd())   # calibration store → temp
 
 import main as M                                                   # noqa: E402
 from PySide6.QtCore import Qt, QSizeF                              # noqa: E402
@@ -150,6 +152,84 @@ def test_verified_templates_are_consistent():
         span = t['ports'] * t['spacing'] + 2 * t['side_margin']
         assert abs(span - t['total_length']) < 0.01 and t['side_margin'] >= 0, name
         assert t.get('source') and t.get('verified') is True, name
+
+
+def test_calibration_math_and_storage():
+    sx, sy = M.set_calibration('Test Printer', 198.4, 150.6)
+    assert abs(sx - 200 / 198.4) < 1e-9 and abs(sy - 150 / 150.6) < 1e-9
+    c = M.get_calibration('Test Printer')
+    assert c and abs(c['sx'] - sx) < 1e-9 and c['meas_x'] == 198.4
+    try:
+        M.set_calibration('Test Printer', 189.0, 150.0)        # 5.8 % → must be refused
+        assert False, 'over-limit calibration accepted'
+    except ValueError:
+        pass
+    M.clear_calibration('Test Printer')
+    assert M.get_calibration('Test Printer') is None
+
+
+def test_pdf_output_is_never_corrected():
+    pr = QPrinter(QPrinter.HighResolution); pr.setOutputFormat(QPrinter.PdfFormat)
+    assert M.calibration_for(pr)[:2] == (1.0, 1.0)
+
+
+def test_calibration_is_applied_to_print_geometry():
+    w = _window(); _bantam(w)
+    orig = M.calibration_for
+    M.calibration_for = lambda ptr: (1.01, 0.99, 'test')
+    try:
+        pr, rects = _print_rects(w, QPageSize(QSizeF(520, 300), QPageSize.Millimeter, 'wide'), QPageLayout.Portrait)
+    finally:
+        M.calibration_for = orig
+    mx = pr.logicalDpiX() / 25.4; my = pr.logicalDpiY() / 25.4
+    strip = [r for s, r in rects if s == Qt.DashLine][0]
+    assert abs(strip.width() / mx - 415.0 * 1.01) < 0.1          # X stretched by the correction
+    assert abs(strip.height() / my - 8.0 * 0.99) < 0.05           # Y shrunk by the correction
+    w.close()
+
+
+def test_confidence_levels():
+    assert M.template_confidence(M.VERIFIED_TEMPLATES['Canare 24DV 1RU - 24ch WECO']) == 'manufacturer'
+    assert M.template_confidence(M.DEFAULT_TEMPLATES['Ebada Bantam 48 TT 2x48']) == 'measured'
+    assert M.template_confidence({'ports': 8}) == 'estimated'          # unknown provenance
+    w = _window(); t = w.bays[0]
+    t.cmb_mod.setCurrentText('Canare 24DV 1RU - 24ch WECO'); APP.processEvents()
+    assert t.canvas.confidence == 'manufacturer' and not w.untrusted_bays()
+    d = M.FineTuneDialog(17.0, 6.2, 17.0, 0.0, 9.0, confidence='manufacturer', source='x')
+    assert d.result_confidence()[0] == 'manufacturer'                 # untouched
+    d.p_spin.setValue(17.2)
+    d.conf_combo.setCurrentIndex(1)                                   # estimated
+    assert d.result_confidence()[0] == 'modified'                     # changed without a measurement
+    d.conf_combo.setCurrentIndex(0); d.src_edit.setText('Caliper, 18-12-2026')
+    assert d.result_confidence() == ('measured', 'Caliper, 18-12-2026')
+    t.canvas.confidence = 'estimated'
+    assert len(w.untrusted_bays()) == 1
+    w.close()
+
+
+def test_confidence_saved_and_derived_for_old_files():
+    w = _window(); t = w.bays[0]
+    t.cmb_mod.setCurrentText('Canare 32MD-ST 1RU - 32ch Mini-WECO'); APP.processEvents()
+    t.canvas.confidence, t.canvas.conf_source = 'measured', 'Caliper test'
+    fp = os.path.abspath('conf.jackstrip')
+    QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: (fp, ''))
+    QFileDialog.getOpenFileName = staticmethod(lambda *a, **k: (fp, ''))
+    w.sv_p(); w.op_p(); APP.processEvents()
+    c = w.bays[0].canvas
+    assert (c.confidence, c.conf_source) == ('measured', 'Caliper test')
+    d = json.load(open(fp)); [b.pop('conf') for b in d['bays']]; [b.pop('src') for b in d['bays']]
+    json.dump(d, open(fp, 'w'))                                       # simulate a V9.6 file
+    w.op_p(); APP.processEvents()
+    assert w.bays[0].canvas.confidence == 'manufacturer'             # dims equal the Canare template
+    w.close()
+
+
+def test_library_file_stores_only_custom_templates():
+    lib = M.load_library(); lib['My Panel'] = {'ports': 8, 'rows': 1, 'spacing': 10.0}
+    M.save_library(lib)
+    saved = M.decrypt_data(open(M.ENCRYPTED_DB_FILE, encoding='utf-8').read())
+    assert list(saved) == ['My Panel']
+    assert 'Canare 24DV 1RU - 24ch WECO' in M.load_library()
 
 
 if __name__ == '__main__':

@@ -1,3 +1,25 @@
+# JackStrip Express PRO — V9.7 (18-12-2026)
+
+## Printer calibration
+- **📐 Calibrate** (top bar): prints a test page with a 200 mm horizontal and 150 mm vertical ruler (1/5/10 mm ticks).
+  Enter the measured lengths; JackStrip stores an X/Y correction **per printer** and applies it to every later print.
+- Corrections over 3 % warn ("Fit to page" was probably on); over 5 % are refused.
+- PDF / XPS / OneNote outputs are never corrected — the file stays exact 1:1.
+- The print header shows the calibration in use, e.g. `Calibrated for "HP M404": X x1.0081 Y x0.9980 (2026-12-18)`.
+- Manual font sizes now follow the calibration too.
+
+## Template confidence levels
+- Every template and bay carries a level: **✅ Manufacturer data · 📏 Measured · ⚠️ Estimated / unverified · ✏️ Modified in this project**.
+- Shown as a coloured dot in the model list (tooltip shows the source), as a badge on the canvas, in the status bar and on the printout.
+- **Add panel** asks for the level and a source; Measured / Manufacturer require a source (who/how/when or datasheet).
+- **⚙ Adjust** records a new measurement (Measured + source) or marks the bay **Modified**; custom templates can be updated in the library.
+- Before printing, bays with unverified or modified dimensions are listed and you confirm.
+- Levels are saved in projects and in Excel exports; older files get their level by comparing with the library template.
+- Factory templates always come from the program (the library file now stores only your custom templates).
+- Custom templates made before V9.7 have no recorded source, so they show as ⚠️ Estimated until confirmed in ⚙ Adjust.
+
+---
+
 # JackStrip Express PRO — V9.6 (18-12-2026)
 
 **Renamed from "PatchCAD Express PRO"** to avoid a name clash with the commercial PatchCAD software
