@@ -1,3 +1,23 @@
+# JackStrip Express PRO — V9.8 (19-12-2026)
+
+## Template library — more manufacturer-verified models (13 → 27)
+- **Canford MUSA 3G HD** video patch panels: 1U 2x20, 1U 2x24, 1U 2x32 / microMUSA, 2U 2x20, 2U 2x24.
+  Pitch from Canford's own designation-strip template for each panel; strip paper size from Canford
+  *Designation strips – Snap-on*. One strip per connector row (rows = 2).
+- **Canare unloaded jack panels** (Catalog 27E): MJ2-M48CK-1U, VJ2-V20/V24/V26-1U, VJ2-V24/V26-2U, MJ2-M32-1U/-1.5U/-2U.
+- Every new model is ✅ Manufacturer data with its exact source in the tooltip.
+- Deliberately not added (published data inconsistent or incomplete): Canford 1U 2x26, Canford 3U 4x24, Canare 32MD-ST-4U.
+
+## Template library file — no more "missing" custom templates
+- The library is now read from and saved **next to the program** (the EXE folder), not the current folder.
+  Before, opening a project by double-click or from a shortcut with another "Start in" folder showed no custom templates.
+- A library left in the old place is still found; the next save moves it next to the program.
+- If the program folder is read-only, the library is saved in the user's AppData\JackStrip folder instead.
+- Every save keeps the previous file as `patch_templates_library.enc.bak` and writes atomically (no half-written file).
+- The status bar tooltip shows which library file is in use.
+
+---
+
 # JackStrip Express PRO — V9.7 (18-12-2026)
 
 ## Printer calibration

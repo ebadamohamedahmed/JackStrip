@@ -16,7 +16,7 @@ ENCRYPTED_DB_FILE = 'patch_templates_library.enc'
 DB_SECRET_KEY = 'PatchCAD_Secure_Key_2026'   # unchanged on purpose: existing template libraries must still open
 
 APP_NAME = 'JackStrip Express PRO'   # formerly 'PatchCAD Express PRO' (renamed: name clash with a commercial product)
-APP_VERSION = 'V9.7'
+APP_VERSION = 'V9.8'
 UI_FONT = 'Segoe UI'      # resolved to the best installed UI font in apply_theme()
 
 # 🎨 JackStrip identity — Ink/Slate surfaces, Signal Cyan accent, Tally Amber selection (see branding/BRAND.md)
@@ -588,6 +588,47 @@ VERIFIED_TEMPLATES = {
     'Canare 48MCK-H 1RU - 48ch 12G Micro':        _canare(48, 8.7, 426.0, 6.2),
     'Canare 48MC 1RU - 48ch Micro DIN':           _canare(48, 8.7, 426.0, 8.5),
 }
+
+# ✅ Canare unloaded jack panels (added V9.8) — same catalogue, "Unloaded jack panels" table (Model, P, Designation Strip).
+#    Only rows where Canare prints both P and the strip size are used.
+VERIFIED_TEMPLATES.update({
+    'Canare MJ2-M48CK-1U jack panel - 48ch Micro':   _canare(48, 8.7, 426.0, 6.2),
+    'Canare VJ2-V20-1U jack panel - 20ch WECO':      _canare(20, 20.0, 426.0, 6.2),
+    'Canare VJ2-V24-1U jack panel - 24ch WECO':      _canare(24, 17.0, 426.0, 6.2),
+    'Canare VJ2-V26-1U jack panel - 26ch WECO':      _canare(26, 16.0, 426.0, 6.2),
+    'Canare VJ2-V24-2U jack panel - 24ch WECO':      _canare(24, 17.0, 420.0, 18.4),
+    'Canare VJ2-V26-2U jack panel - 26ch WECO':      _canare(26, 16.0, 420.0, 18.4),
+    'Canare MJ2-M32-1U jack panel - 32ch Mini-WECO': _canare(32, 12.7, 426.0, 6.2),
+    'Canare MJ2-M32-1.5U jack panel - 32ch Mini-WECO': _canare(32, 12.7, 426.5, 16.7),
+    'Canare MJ2-M32-2U jack panel - 32ch Mini-WECO': _canare(32, 12.7, 420.0, 18.4),
+})
+
+# ✅ CANFORD MUSA 3G HD video patch panels (added V9.8, 19-12-2026)
+# Source: Canford product pages (canford.co.uk) — pitch is printed in Canford's own "Designation strip template"
+#         link for each panel; strip paper size from Canford "DESIGNATION STRIPS - Snap-on":
+#           1U Very High Density: type 1, 5.0 mm paper, 432 mm (up to 26-way) / 444 mm (32-way and 1U microMUSA)
+#           2U / 3U panels:       type 2, 7.5 mm paper, 432 mm
+# One strip per connector row → rows = 2 for the two-row panels.
+# Derived, not printed: label_width = pitch; side_margin = (strip − N × pitch) / 2 (connectors centred on the strip).
+# Not added: 1U 2x26 (26 × 16.68 mm = 433.7 mm does not fit Canford's 432 mm strip — the published pitch is
+#            ambiguous for that panel) and 3U 4x24 (number of strips for four rows not published).
+_CANFORD_STRIP_SRC = 'strip paper: Canford DESIGNATION STRIPS - Snap-on'
+
+def _canford(ch, pitch, strip_w, strip_h, page, template):
+    return {'ports': ch, 'rows': 2, 'category': 'Video', 'label_width': pitch, 'label_height': strip_h, 'spacing': pitch,
+            'total_length': strip_w, 'center_gap': 0.0, 'side_margin': round((strip_w - ch * pitch) / 2, 2),
+            'source': (f'Canford {page}: pitch {pitch} mm from Canford designation strip template {template}; '
+                       f'{_CANFORD_STRIP_SRC} ({strip_w:g} x {strip_h:g} mm). label_width=pitch and '
+                       f'side_margin=(strip-N*pitch)/2 are derived.'),
+            'verified': True}
+
+VERIFIED_TEMPLATES.update({
+    'Canford MUSA 3G HD 1U 2x20 (48-4314/4315)':          _canford(20, 16.68, 432.0, 5.0, '48-4314', 138),
+    'Canford MUSA 3G HD 1U 2x24 (48-4318/4319)':          _canford(24, 16.68, 432.0, 5.0, '48-4318', 140),
+    'Canford MUSA 3G HD 1U 2x32 / microMUSA (48-4381/4383)': _canford(32, 13.8, 444.0, 5.0, '48-4381', 142),
+    'Canford MUSA 3G HD 2U 2x20 (48-4344/4345)':          _canford(20, 16.68, 432.0, 7.5, '48-4344', 150),
+    'Canford MUSA 3G HD 2U 2x24 (48-4348/4349)':          _canford(24, 16.68, 432.0, 7.5, '48-4348', 152),
+})
 # 📏 Original factory templates: the author states these are real-world dimensions, not estimates.
 _ORIGINAL_SRC = 'Original JackStrip factory template — real-world dimensions per author (not manufacturer-published).'
 for _n, _t in DEFAULT_TEMPLATES.items():
@@ -648,20 +689,72 @@ def decrypt_data(s, p=DB_SECRET_KEY):
         return json.loads(bytearray(x ^ k[i % len(k)] for i, x in enumerate(b)).decode('utf-8'))
     except: return None
 
+def app_dir():
+    """Folder of the program itself (the EXE when frozen), NOT the current working directory."""
+    if getattr(sys, 'frozen', False):
+        return os.path.dirname(os.path.abspath(sys.executable))
+    return os.path.dirname(os.path.abspath(__file__))
+
+def _user_data_dir():
+    from PySide6.QtCore import QStandardPaths
+    d = QStandardPaths.writableLocation(QStandardPaths.AppDataLocation) or os.path.expanduser('~')
+    return os.path.join(d, 'JackStrip') if not d.rstrip('/\\').endswith('JackStrip') else d
+
+def library_candidates():
+    """Where the template library may live, in priority order (V9.8: next to the program first).
+    Before V9.8 the file was read from the *current folder*, so opening a project by double-click or from a
+    shortcut with another 'Start in' folder showed no custom templates. The old location is still read."""
+    out = []
+    for d in (app_dir(), _user_data_dir(), os.getcwd()):
+        p = os.path.join(d, ENCRYPTED_DB_FILE)
+        if p not in out: out.append(p)
+    return out
+
+LIBRARY_PATH_USED = None   # where the library was found / last saved (shown in the status bar tooltip)
+
 def load_library():
+    global LIBRARY_PATH_USED
     lib = DEFAULT_TEMPLATES.copy()
-    if os.path.exists(ENCRYPTED_DB_FILE):
+    for path in library_candidates():
+        if not os.path.exists(path): continue
         try:
-            with open(ENCRYPTED_DB_FILE, 'r', encoding='utf-8') as f:
+            with open(path, 'r', encoding='utf-8') as f:
                 sv = decrypt_data(f.read())
-                # factory templates always come from the code (keeps their confidence/source); file adds custom ones
-                if sv: lib.update({k: v for k, v in sv.items() if k not in DEFAULT_TEMPLATES})
-        except: pass
+        except Exception:
+            continue
+        if sv is None: continue
+        # factory templates always come from the code (keeps their confidence/source); file adds custom ones
+        lib.update({k: v for k, v in sv.items() if k not in DEFAULT_TEMPLATES})
+        LIBRARY_PATH_USED = path
+        break
     return lib
 
 def save_library(lib):
+    """Store only user templates. Writes next to the program (falls back to the user's AppData folder if that
+    folder is read-only) and keeps the previous file as .bak. Returns the path written."""
+    global LIBRARY_PATH_USED
     custom = {k: v for k, v in lib.items() if k not in DEFAULT_TEMPLATES}   # only user templates are stored
-    with open(ENCRYPTED_DB_FILE, 'w', encoding='utf-8') as f: f.write(encrypt_data(custom))
+    data = encrypt_data(custom)
+    errors = []
+    for d in (app_dir(), _user_data_dir()):
+        path = os.path.join(d, ENCRYPTED_DB_FILE)
+        try:
+            os.makedirs(d, exist_ok=True)
+            tmp = path + '.tmp'
+            with open(tmp, 'w', encoding='utf-8') as f: f.write(data)
+            if os.path.exists(path):
+                try:
+                    if os.path.exists(path + '.bak'): os.remove(path + '.bak')
+                    os.replace(path, path + '.bak')
+                except OSError: pass
+            os.replace(tmp, path)
+            LIBRARY_PATH_USED = path
+            return path
+        except OSError as e:
+            errors.append(f'{path}: {e}')
+    QMessageBox.critical(None, 'Template library not saved',
+                         'The template library could not be written:\n\n' + '\n'.join(errors))
+    return None
 
 # ─────────────────────────────────────────────────────────────
 # 🛡️ Phase-1 helpers: safe data handling & span normalisation
@@ -1491,6 +1584,7 @@ class JackStripApp(QMainWindow):
         elif any(k in dflt.lower() for k in ('pdf', 'xps', 'onenote', 'fax')): cal_txt = f'🖨 {dflt}: file output, exact 1:1'
         else: cal_txt = f'🖨 {dflt}: ' + ('calibrated ✓' if cal else 'not calibrated (📐 Calibrate)')
         self.lbl_lib.setText(f'{cal_txt}   ·   Template library: {len(self.library)} models')
+        self.lbl_lib.setToolTip('Custom templates file: ' + (LIBRARY_PATH_USED or os.path.join(app_dir(), ENCRYPTED_DB_FILE) + ' (not created yet)'))
 
     def closeEvent(self, event: QCloseEvent):
         reply = QMessageBox.question(self, 'Confirm Exit', 'Do you want to save changes before exiting?', QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
@@ -1555,7 +1649,7 @@ class JackStripApp(QMainWindow):
     def sv_p(self):
         fp, _ = QFileDialog.getSaveFileName(self, 'Save', '', 'JackStrip project (*.jackstrip);;Legacy PatchCAD project (*.patchcad)')
         if fp:
-            d = {'app': 'JackStrip', 'version': '9.7', 'bays': []}
+            d = {'app': 'JackStrip', 'version': APP_VERSION.lstrip('V'), 'bays': []}
             for t in self.bays:
                 c = t.canvas
                 d['bays'].append({

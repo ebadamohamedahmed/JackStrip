@@ -19,6 +19,9 @@ from PySide6.QtCore import QSettings  # noqa: E402
 QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, os.getcwd())   # calibration store → temp
 
 import main as M                                                   # noqa: E402
+_APPDIR = tempfile.mkdtemp(); _USERDIR = tempfile.mkdtemp()
+M.app_dir = lambda: _APPDIR              # library is stored next to the program → temp folder in tests
+M._user_data_dir = lambda: _USERDIR
 from PySide6.QtCore import Qt, QSizeF                              # noqa: E402
 from PySide6.QtGui import QFont, QPageLayout, QPageSize, QPainter  # noqa: E402
 from PySide6.QtPrintSupport import QPrinter                        # noqa: E402
@@ -227,9 +230,44 @@ def test_confidence_saved_and_derived_for_old_files():
 def test_library_file_stores_only_custom_templates():
     lib = M.load_library(); lib['My Panel'] = {'ports': 8, 'rows': 1, 'spacing': 10.0}
     M.save_library(lib)
-    saved = M.decrypt_data(open(M.ENCRYPTED_DB_FILE, encoding='utf-8').read())
+    saved = M.decrypt_data(open(os.path.join(_APPDIR, M.ENCRYPTED_DB_FILE), encoding='utf-8').read())
     assert list(saved) == ['My Panel']
     assert 'Canare 24DV 1RU - 24ch WECO' in M.load_library()
+
+
+def test_library_lives_next_to_program_not_current_folder():
+    lib_file = os.path.join(_APPDIR, M.ENCRYPTED_DB_FILE)
+    for f in (lib_file, lib_file + '.bak'):
+        if os.path.exists(f): os.remove(f)
+    # a pre-V9.8 library in the current folder is still found …
+    legacy = os.path.join(os.getcwd(), M.ENCRYPTED_DB_FILE)
+    open(legacy, 'w', encoding='utf-8').write(M.encrypt_data({'Old Panel': {'ports': 4, 'rows': 1, 'spacing': 9.0}}))
+    lib = M.load_library()
+    assert 'Old Panel' in lib and M.LIBRARY_PATH_USED == legacy
+    # … and the next save moves it next to the program, keeping a backup of the previous file
+    lib['New Panel'] = {'ports': 2, 'rows': 1, 'spacing': 9.0}
+    assert M.save_library(lib) == lib_file
+    M.save_library(lib)
+    assert os.path.exists(lib_file + '.bak')
+    os.remove(legacy)
+    other = tempfile.mkdtemp(); here = os.getcwd(); os.chdir(other)   # e.g. project opened by double-click
+    try:
+        assert {'Old Panel', 'New Panel'} <= set(M.load_library())
+    finally:
+        os.chdir(here)
+
+
+def test_v98_manufacturer_templates():
+    canford = {k: v for k, v in M.VERIFIED_TEMPLATES.items() if k.startswith('Canford')}
+    assert len(canford) == 5
+    t = canford['Canford MUSA 3G HD 1U 2x32 / microMUSA (48-4381/4383)']
+    assert (t['ports'], t['rows'], t['spacing'], t['total_length'], t['label_height'], t['side_margin']) == \
+        (32, 2, 13.8, 444.0, 5.0, 1.2)
+    t = canford['Canford MUSA 3G HD 2U 2x24 (48-4348/4349)']
+    assert (t['spacing'], t['total_length'], t['label_height'], t['side_margin']) == (16.68, 432.0, 7.5, 15.84)
+    assert M.VERIFIED_TEMPLATES['Canare MJ2-M32-1.5U jack panel - 32ch Mini-WECO']['label_height'] == 16.7
+    for n in M.VERIFIED_TEMPLATES:
+        assert M.template_confidence(M.DEFAULT_TEMPLATES[n]) == 'manufacturer', n
 
 
 if __name__ == '__main__':
