@@ -1,0 +1,19 @@
+# build output
+build/
+dist/
+*.exe
+build_log.txt
+__pycache__/
+*.pyc
+
+# local user data (never publish)
+patch_templates_library.enc
+*.jackstrip
+!samples/*.jackstrip
+
+# OS / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

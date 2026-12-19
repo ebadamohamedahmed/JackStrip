@@ -1,0 +1,277 @@
+"""JackStrip smoke tests — headless (Qt offscreen).
+
+Run from the repository root:
+    python -m pytest tests -q        (or)        python tests/test_smoke.py
+They check the logic that decides what ends up on paper: span repair, merge rules,
+project/Excel loading robustness, and printed geometry in millimetres.
+"""
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+os.chdir(tempfile.mkdtemp())          # keep any template-library file out of the repo
+from PySide6.QtCore import QSettings  # noqa: E402
+QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, os.getcwd())   # calibration store → temp
+
+import main as M                                                   # noqa: E402
+_APPDIR = tempfile.mkdtemp(); _USERDIR = tempfile.mkdtemp()
+M.app_dir = lambda: _APPDIR              # library is stored next to the program → temp folder in tests
+M._user_data_dir = lambda: _USERDIR
+from PySide6.QtCore import Qt, QSizeF                              # noqa: E402
+from PySide6.QtGui import QFont, QPageLayout, QPageSize, QPainter  # noqa: E402
+from PySide6.QtPrintSupport import QPrinter                        # noqa: E402
+from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox  # noqa: E402
+
+APP = QApplication.instance() or QApplication(sys.argv)
+M.apply_theme(APP)
+MSGS = []
+QMessageBox.information = staticmethod(lambda *a, **k: MSGS.append(('info', a[2] if len(a) > 2 else '')))
+QMessageBox.warning = staticmethod(lambda *a, **k: MSGS.append(('warn', a[2] if len(a) > 2 else '')))
+QMessageBox.critical = staticmethod(lambda *a, **k: MSGS.append(('crit', a[2] if len(a) > 2 else '')))
+QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Discard)
+
+
+def _window():
+    w = M.JackStripApp(); w.resize(1440, 900); w.show(); APP.processEvents()
+    return w
+
+
+def _bantam(w):
+    t = w.bays[0]; t.cmb_mod.setCurrentText('Ebada Bantam 48 TT 2x48'); APP.processEvents()
+    t.canvas.repaint()
+    return t, t.canvas
+
+
+def test_normalize_spans():
+    arr = [2, 1, 0] + [1] * 93
+    M.normalize_spans(arr, 3)
+    assert arr[:3] == [2, 0, 1]
+    arr = [30] + [1] * 95
+    M.normalize_spans(arr, 48, 24)          # never across the centre gap
+    assert arr[0] == 24 and arr[24] == 1
+
+
+def test_merge_split_and_gap_rule():
+    w = _window(); t, c = _bantam(w)
+    c.clear_selection(); c.sel_a1.update({22, 23, 24, 25}); MSGS.clear(); t.mrg()
+    assert c.A_l1_sp[22] == 1 and c.A_l1_sp[24] == 1
+    assert any('centre gap' in m[1] for m in MSGS)
+    c.clear_selection(); c.sel_a1.update({2, 3, 4}); t.mrg()
+    assert c.A_l1_sp[2:5] == [3, 0, 0]
+    c.clear_selection(); c.sel_a1.add(2); t.splt()
+    assert c.A_l1_sp[2:5] == [1, 1, 1]
+    w.close()
+
+
+def test_open_short_project_and_bay_limit():
+    w = _window()
+    proj = {'version': '9.5', 'bays': [{'mod': 'Ebada Bantam 48 TT 2x48', 'pc': 48, 'rc': 2, 'cg': 12.7, 'sp': 7.94,
+                                        'lw': 7.5, 'lh': 8.0, 'sm': 10.6, 'A1_txt': ['X'] * 10, 'A1_sp': [5, 0, 0]}] * 25}
+    fp = os.path.abspath('short.jackstrip'); json.dump(proj, open(fp, 'w'))
+    QFileDialog.getOpenFileName = staticmethod(lambda *a, **k: (fp, ''))
+    MSGS.clear(); w.op_p(); APP.processEvents()
+    assert len(w.bays) == M.MAX_BAYS
+    c = w.bays[0].canvas
+    assert len(c.A_l1_txt) == 96 and c.A_l1_txt[20] == '' and c.A_l1_sp[:6] == [5, 0, 0, 0, 0, 1]
+    assert w.bays[0].cmb_mod.currentText() == 'Ebada Bantam 48 TT 2x48'
+    w.close()
+
+
+def test_excel_import_tolerates_blanks():
+    import pandas as pd
+    w = _window()
+    xp = os.path.abspath('in.xlsx')
+    with pd.ExcelWriter(xp, engine='openpyxl') as xw:
+        pd.DataFrame({'Port #': ['J01', 'J02', 'J03'], 'A Mode (1/2)': [2, None, 1], 'A Color': ['#FF0000', None, '#00FF00'],
+                      'A L1 Txt': ['VTR', None, 12], 'A L1 Spn': [2, None, 1], 'A L1 Sz': [None, 8, 0],
+                      'A L1 Bld': [True, None, False]}).to_excel(xw, sheet_name='PB_01', index=False)
+        pd.DataFrame({'Parameter': ['Model', 'Ports', 'Rows', 'Gap'],
+                      'Value': ['Canare 32MD-ST Mid-Size 2x32', 32, 1, 0]}).to_excel(xw, sheet_name='Params_01', index=False)
+    QFileDialog.getOpenFileName = staticmethod(lambda *a, **k: (xp, ''))
+    MSGS.clear(); w.imp_x(); APP.processEvents()
+    assert not any(m[0] == 'crit' for m in MSGS), MSGS
+    c = w.bays[0].canvas
+    assert c.ports_count == 32 and c.rows_count == 1
+    assert c.A_l1_txt[:3] == ['VTR', '', '12'] and c.A_l1_sp[:3] == [2, 0, 1] and c.A_mod[2] == 1
+    w.close()
+
+
+def _print_rects(w, page_size, orientation):
+    pr = QPrinter(QPrinter.HighResolution); pr.setOutputFormat(QPrinter.PdfFormat)
+    pr.setOutputFileName(os.path.abspath('out.pdf')); pr.setPageSize(page_size); pr.setPageOrientation(orientation)
+    rects, orig = [], QPainter.drawRect
+
+    def rec(self, *a):
+        if a and hasattr(a[0], 'x') and self.device() is pr:
+            rects.append((self.pen().style(), a[0]))
+        return orig(self, *a)
+    QPainter.drawRect = rec
+    try:
+        w._overflow_warned = True; w._prv_dlg = None; w.r_pr(pr)
+    finally:
+        QPainter.drawRect = orig
+    return pr, rects
+
+
+def test_print_right_half_inside_cut_line():
+    w = _window(); _bantam(w)
+    pr, rects = _print_rects(w, QPageSize(QPageSize.A4), QPageLayout.Landscape)
+    mx = pr.logicalDpiX() / 25.4
+    dashed = [r for s, r in rects if s == Qt.DashLine]
+    solid = [r for s, r in rects if s != Qt.DashLine]
+    right = dashed[2]                                    # left-A, left-B, right-A, right-B
+    inside = [r for r in solid if abs(r.top() - right.top()) < 1 and r.left() >= right.left() - 1]
+    assert all(r.right() <= right.right() + 0.5 for r in inside)
+    first = min(inside, key=lambda r: r.left())
+    assert abs((first.left() - right.left()) / mx - (10.6 + (7.94 - 7.5) / 2)) < 0.05
+    w.close()
+
+
+def test_print_single_strip_keeps_centre_gap():
+    w = _window(); _bantam(w)
+    pr, rects = _print_rects(w, QPageSize(QSizeF(520, 300), QPageSize.Millimeter, 'wide'), QPageLayout.Portrait)
+    mx = pr.logicalDpiX() / 25.4
+    strip = [r for s, r in rects if s == Qt.DashLine][0]
+    row = sorted([r for s, r in rects if s != Qt.DashLine and abs(r.top() - strip.top()) < 1], key=lambda r: r.left())
+    assert abs((row[24].left() - row[23].left()) / mx - (7.94 + 12.7)) < 0.05
+    assert abs(strip.width() / mx - 415.0) < 0.1
+    w.close()
+
+
+def test_point_size_is_physical_on_printer():
+    pr = QPrinter(QPrinter.HighResolution); pr.setOutputFormat(QPrinter.PdfFormat); pr.setOutputFileName(os.path.abspath('pt.pdf'))
+    f = QFont('DejaVu Sans'); f.setPointSizeF(72)
+    qp = QPainter(pr); qp.setFont(f); px = qp.fontInfo().pixelSize(); qp.end()
+    assert abs(px / (pr.logicalDpiY() / 25.4) - 25.4) < 0.2
+
+
+def test_verified_templates_are_consistent():
+    for name, t in M.VERIFIED_TEMPLATES.items():
+        span = t['ports'] * t['spacing'] + 2 * t['side_margin']
+        assert abs(span - t['total_length']) < 0.01 and t['side_margin'] >= 0, name
+        assert t.get('source') and t.get('verified') is True, name
+
+
+def test_calibration_math_and_storage():
+    sx, sy = M.set_calibration('Test Printer', 198.4, 150.6)
+    assert abs(sx - 200 / 198.4) < 1e-9 and abs(sy - 150 / 150.6) < 1e-9
+    c = M.get_calibration('Test Printer')
+    assert c and abs(c['sx'] - sx) < 1e-9 and c['meas_x'] == 198.4
+    try:
+        M.set_calibration('Test Printer', 189.0, 150.0)        # 5.8 % → must be refused
+        assert False, 'over-limit calibration accepted'
+    except ValueError:
+        pass
+    M.clear_calibration('Test Printer')
+    assert M.get_calibration('Test Printer') is None
+
+
+def test_pdf_output_is_never_corrected():
+    pr = QPrinter(QPrinter.HighResolution); pr.setOutputFormat(QPrinter.PdfFormat)
+    assert M.calibration_for(pr)[:2] == (1.0, 1.0)
+
+
+def test_calibration_is_applied_to_print_geometry():
+    w = _window(); _bantam(w)
+    orig = M.calibration_for
+    M.calibration_for = lambda ptr: (1.01, 0.99, 'test')
+    try:
+        pr, rects = _print_rects(w, QPageSize(QSizeF(520, 300), QPageSize.Millimeter, 'wide'), QPageLayout.Portrait)
+    finally:
+        M.calibration_for = orig
+    mx = pr.logicalDpiX() / 25.4; my = pr.logicalDpiY() / 25.4
+    strip = [r for s, r in rects if s == Qt.DashLine][0]
+    assert abs(strip.width() / mx - 415.0 * 1.01) < 0.1          # X stretched by the correction
+    assert abs(strip.height() / my - 8.0 * 0.99) < 0.05           # Y shrunk by the correction
+    w.close()
+
+
+def test_confidence_levels():
+    assert M.template_confidence(M.VERIFIED_TEMPLATES['Canare 24DV 1RU - 24ch WECO']) == 'manufacturer'
+    assert M.template_confidence(M.DEFAULT_TEMPLATES['Ebada Bantam 48 TT 2x48']) == 'measured'
+    assert M.template_confidence({'ports': 8}) == 'estimated'          # unknown provenance
+    w = _window(); t = w.bays[0]
+    t.cmb_mod.setCurrentText('Canare 24DV 1RU - 24ch WECO'); APP.processEvents()
+    assert t.canvas.confidence == 'manufacturer' and not w.untrusted_bays()
+    d = M.FineTuneDialog(17.0, 6.2, 17.0, 0.0, 9.0, confidence='manufacturer', source='x')
+    assert d.result_confidence()[0] == 'manufacturer'                 # untouched
+    d.p_spin.setValue(17.2)
+    d.conf_combo.setCurrentIndex(1)                                   # estimated
+    assert d.result_confidence()[0] == 'modified'                     # changed without a measurement
+    d.conf_combo.setCurrentIndex(0); d.src_edit.setText('Caliper, 18-12-2026')
+    assert d.result_confidence() == ('measured', 'Caliper, 18-12-2026')
+    t.canvas.confidence = 'estimated'
+    assert len(w.untrusted_bays()) == 1
+    w.close()
+
+
+def test_confidence_saved_and_derived_for_old_files():
+    w = _window(); t = w.bays[0]
+    t.cmb_mod.setCurrentText('Canare 32MD-ST 1RU - 32ch Mini-WECO'); APP.processEvents()
+    t.canvas.confidence, t.canvas.conf_source = 'measured', 'Caliper test'
+    fp = os.path.abspath('conf.jackstrip')
+    QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: (fp, ''))
+    QFileDialog.getOpenFileName = staticmethod(lambda *a, **k: (fp, ''))
+    w.sv_p(); w.op_p(); APP.processEvents()
+    c = w.bays[0].canvas
+    assert (c.confidence, c.conf_source) == ('measured', 'Caliper test')
+    d = json.load(open(fp)); [b.pop('conf') for b in d['bays']]; [b.pop('src') for b in d['bays']]
+    json.dump(d, open(fp, 'w'))                                       # simulate a V9.6 file
+    w.op_p(); APP.processEvents()
+    assert w.bays[0].canvas.confidence == 'manufacturer'             # dims equal the Canare template
+    w.close()
+
+
+def test_library_file_stores_only_custom_templates():
+    lib = M.load_library(); lib['My Panel'] = {'ports': 8, 'rows': 1, 'spacing': 10.0}
+    M.save_library(lib)
+    saved = M.decrypt_data(open(os.path.join(_APPDIR, M.ENCRYPTED_DB_FILE), encoding='utf-8').read())
+    assert list(saved) == ['My Panel']
+    assert 'Canare 24DV 1RU - 24ch WECO' in M.load_library()
+
+
+def test_library_lives_next_to_program_not_current_folder():
+    lib_file = os.path.join(_APPDIR, M.ENCRYPTED_DB_FILE)
+    for f in (lib_file, lib_file + '.bak'):
+        if os.path.exists(f): os.remove(f)
+    # a pre-V9.8 library in the current folder is still found …
+    legacy = os.path.join(os.getcwd(), M.ENCRYPTED_DB_FILE)
+    open(legacy, 'w', encoding='utf-8').write(M.encrypt_data({'Old Panel': {'ports': 4, 'rows': 1, 'spacing': 9.0}}))
+    lib = M.load_library()
+    assert 'Old Panel' in lib and M.LIBRARY_PATH_USED == legacy
+    # … and the next save moves it next to the program, keeping a backup of the previous file
+    lib['New Panel'] = {'ports': 2, 'rows': 1, 'spacing': 9.0}
+    assert M.save_library(lib) == lib_file
+    M.save_library(lib)
+    assert os.path.exists(lib_file + '.bak')
+    os.remove(legacy)
+    other = tempfile.mkdtemp(); here = os.getcwd(); os.chdir(other)   # e.g. project opened by double-click
+    try:
+        assert {'Old Panel', 'New Panel'} <= set(M.load_library())
+    finally:
+        os.chdir(here)
+
+
+def test_v98_manufacturer_templates():
+    canford = {k: v for k, v in M.VERIFIED_TEMPLATES.items() if k.startswith('Canford')}
+    assert len(canford) == 5
+    t = canford['Canford MUSA 3G HD 1U 2x32 / microMUSA (48-4381/4383)']
+    assert (t['ports'], t['rows'], t['spacing'], t['total_length'], t['label_height'], t['side_margin']) == \
+        (32, 2, 13.8, 444.0, 5.0, 1.2)
+    t = canford['Canford MUSA 3G HD 2U 2x24 (48-4348/4349)']
+    assert (t['spacing'], t['total_length'], t['label_height'], t['side_margin']) == (16.68, 432.0, 7.5, 15.84)
+    assert M.VERIFIED_TEMPLATES['Canare MJ2-M32-1.5U jack panel - 32ch Mini-WECO']['label_height'] == 16.7
+    for n in M.VERIFIED_TEMPLATES:
+        assert M.template_confidence(M.DEFAULT_TEMPLATES[n]) == 'manufacturer', n
+
+
+if __name__ == '__main__':
+    tests = [v for k, v in sorted(globals().items()) if k.startswith('test_') and callable(v)]
+    for fn in tests:
+        fn(); print('PASS', fn.__name__)
+    print(f'{len(tests)} tests passed')
