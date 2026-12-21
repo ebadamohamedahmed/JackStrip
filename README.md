@@ -3,7 +3,7 @@
 </p>
 
 <p align="center"><b>Design and print patchbay designation strips that line up with the jacks — at true size.</b><br>
-PRO · V9.8 · Ebada Broadcast Edition · Windows</p>
+PRO · V9.9 · Ebada Broadcast Edition · Windows</p>
 
 ---
 
@@ -121,7 +121,7 @@ or double-click `run_from_source.bat`.
 ```bat
 build_exe.bat
 ```
-Produces `dist\JackStrip_V9.8.exe` (PyInstaller, single file, icon and splash from `assets/`).
+Produces `dist\JackStrip_V9.9.exe` (PyInstaller, single file, icon and splash from `assets/`).
 If the bootloader splash can't be built on your Python, the script rebuilds without it automatically.
 
 ## Tests

@@ -1,4 +1,4 @@
-# JackStrip PRO — V9.9 (in progress)
+# JackStrip PRO — V9.9 (21-12-2026)
 
 ## Template library — Bittree added (27 → 37 manufacturer-verified models)
 - **Bittree TT audio:** 968/968S/PS96DB25i 2x48 1RU, 968/969/PS96DB25F 2x48 1.5RU, 968 2x48 2RU,
