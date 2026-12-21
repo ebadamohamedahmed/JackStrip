@@ -691,6 +691,8 @@ VERIFIED_TEMPLATES.update({
         _canford_dwg(48, 2, 'Audio', 8.7, 9.3, 432.6, 8.0, 5.09, '45-4150', 176),
     'Canford 4.1mm connection panel 32-way PA1/114':
         _canford_dwg(32, 1, 'Audio', 12.7, 19.45, 432.6, 8.0, 0.0, 'PA1/114', 181),
+    'Canford MUSA 3G HD 2U 3x16, two-way / monitoring (48-4370)':
+        _canford_dwg(16, 3, 'Video', 16.68, 91.2, 432.6, 8.0, 0.0, '48-4370', 148),
     'Canford termination panel 1U 1x12 9-pin D-sub':
         _canford_dwg(12, 1, 'Network / Data', 37.5, 10.05, 432.6, 8.0, 0.0, '1U 1x12 9-pin D-sub termination panel kit', 154, lw=20.1),
 })
@@ -707,8 +709,7 @@ VERIFIED_TEMPLATES.update({
 #            DS430-10 = 16.9" (429.26 mm). Each strip page lists the patchbays it fits.
 # Derived, not printed: label_width = pitch; side_margin = (strip − N × pitch) / 2 (jacks centred on the strip).
 # rows = number of designation strips in Bittree's template (OUT + IN rows → 2).
-# Not added (21-12-2026): 3x32 Mini-WECo (3 strips, JackStrip supports 2), XLR/PS1625QX (narrower edge cells),
-#            488/489 long-frame and GigE panels (irregular grids / Excel character widths), custom CAP parts, and
+# Not added (21-12-2026): 488/489 long-frame and GigE panels (irregular grids / Excel character widths), custom CAP parts, and
 #            panels whose template is "Coming Soon" or DWG-only.
 _TW = 25.4 / 1440   # mm per twip
 
@@ -747,6 +748,8 @@ VERIFIED_TEMPLATES.update({
     'Bittree XLR bulkhead / PS16DB25QX 1x16 1RU (DS380-10)':
         dict(_bittree(16, 1, 'Audio', 12096, 8, 403, 16.56, 'DS380-10', 'SBC16S-DS380-10',
                       'PS1625QX and XLR to E3 bulkhead panels SBCCRB01/02/09'), label_width=20.5),
+    'Bittree Mini-WECo 3x32 2RU (DS430-10)':
+        _bittree(32, 3, 'Video', 11839, 16, 533, 16.9, 'DS430-10', 'MW96T-DS430-10', 'Mini-WECo 3G/12G+ 3x32 2RU'),
     'Bittree Keystone 1x24 1RU (DS430-10)':
         _bittree(24, 1, 'Network / Data', 12096, 12, 533, 16.9, 'DS430-10', 'DSKP124BS-DS430-10',
                  'DSKP124 flush-mount keystone 1x24 1RU'),
@@ -996,7 +999,7 @@ class AddTemplateDialog(QDialog):
         form = QFormLayout()
         self.name_edit = QLineEdit()
         self.ports_spin = QSpinBox(); self.ports_spin.setRange(4, 96); self.ports_spin.setValue(48)
-        self.rows_spin = QSpinBox(); self.rows_spin.setRange(1, 2); self.rows_spin.setValue(2)
+        self.rows_spin = QSpinBox(); self.rows_spin.setRange(1, len(ROWS)); self.rows_spin.setValue(2)
         self.cat_combo = QComboBox(); self.cat_combo.addItems(['Audio', 'Video', 'Network / Data', 'Custom'])
         
         self.ts_spin = QDoubleSpinBox(); self.ts_spin.setRange(10.0, 500.0); self.ts_spin.setValue(408.0)
@@ -1110,6 +1113,10 @@ class FineTuneDialog(QDialog):
             return self.orig_conf, self.src_edit.text().strip()
         return 'modified', ''
 
+ROWS = 'ABC'                                  # strips per panel: A (top) … C; JackStrip supports up to 3
+ROW_COLORS = {'A': '#1F497D', 'B': '#2E75B6', 'C': '#548235'}
+SEL_KEYS = tuple(f'{r}{l}' for r in 'abc' for l in '12')     # a1 a2 b1 b2 c1 c2
+
 class PatchPanelCanvas(QWidget):
     selectionChanged = Signal()
 
@@ -1120,27 +1127,20 @@ class PatchPanelCanvas(QWidget):
         self.label_width, self.label_height, self.spacing = 7.5, 8.0, 7.94
         self.total_length, self.center_gap, self.side_margin = 415.0, 12.7, 10.6
 
-        self.A_mod = [2]*96; self.B_mod = [2]*96
-        self.A_col = ['#1F497D']*96; self.B_col = ['#2E75B6']*96
-        
-        self.A_l1_txt = [f'VTR-{i:02d}' for i in range(1, 97)]; self.B_l1_txt = [f'VTR-{i:02d}' for i in range(1, 97)]
-        self.A_l1_sp = [1]*96; self.B_l1_sp = [1]*96
-        self.A_l1_fn = ['Segoe UI']*96; self.B_l1_fn = ['Segoe UI']*96
-        self.A_l1_sz = [0]*96; self.B_l1_sz = [0]*96
-        self.A_l1_bd = [True]*96; self.B_l1_bd = [True]*96
-        self.A_l1_it = [False]*96; self.B_l1_it = [False]*96
-
-        self.A_l2_txt = ['L' if i%2!=0 else 'R' for i in range(1, 97)]; self.B_l2_txt = ['L' if i%2!=0 else 'R' for i in range(1, 97)]
-        self.A_l2_sp = [1]*96; self.B_l2_sp = [1]*96
-        self.A_l2_fn = ['Segoe UI']*96; self.B_l2_fn = ['Segoe UI']*96
-        self.A_l2_sz = [0]*96; self.B_l2_sz = [0]*96
-        self.A_l2_bd = [False]*96; self.B_l2_bd = [False]*96
-        self.A_l2_it = [False]*96; self.B_l2_it = [False]*96
+        for R in ROWS:                                  # per-port lists for every strip (96 = MAX_PORTS)
+            setattr(self, f'{R}_mod', [2]*96); setattr(self, f'{R}_col', [ROW_COLORS[R]]*96)
+            setattr(self, f'{R}_l1_txt', [f'VTR-{i:02d}' for i in range(1, 97)])
+            setattr(self, f'{R}_l2_txt', ['L' if i % 2 != 0 else 'R' for i in range(1, 97)])
+            for L in ('1', '2'):
+                setattr(self, f'{R}_l{L}_sp', [1]*96); setattr(self, f'{R}_l{L}_fn', ['Segoe UI']*96)
+                setattr(self, f'{R}_l{L}_sz', [0]*96); setattr(self, f'{R}_l{L}_bd', [L == '1']*96)
+                setattr(self, f'{R}_l{L}_it', [False]*96)
 
         self.setMinimumHeight(350); self.setMouseTracking(True)
-        self.hit_a1, self.hit_a2, self.hit_b1, self.hit_b2 = {}, {}, {}, {}
-        self.sel_a1, self.sel_a2, self.sel_b1, self.sel_b2 = set(), set(), set(), set()
-        
+        self.hit = {k: {} for k in SEL_KEYS}; self.sel = {k: set() for k in SEL_KEYS}
+        for k in SEL_KEYS:                              # named aliases (same objects) used across the app
+            setattr(self, f'hit_{k}', self.hit[k]); setattr(self, f'sel_{k}', self.sel[k])
+
         self._font_cache = {}
         self.confidence, self.conf_source = 'estimated', ''
         self._hover = None          # ('a1'|'a2'|'b1'|'b2', index) under the mouse
@@ -1179,15 +1179,16 @@ class PatchPanelCanvas(QWidget):
         """🛡️ Repair all span lists structurally. Called after every edit/load — never inside paintEvent."""
         n = max(0, min(int(self.ports_count), MAX_PORTS)); self.ports_count = n
         mid = self.center_index()
-        for arr in (self.A_l1_sp, self.A_l2_sp, self.B_l1_sp, self.B_l2_sp):
-            normalize_spans(arr, n, mid)
+        for R in ROWS:
+            for L in ('1', '2'):
+                normalize_spans(getattr(self, f'{R}_l{L}_sp'), n, mid)
         self._font_cache.clear()
 
     def clear_selection(self):
-        self.sel_a1.clear(); self.sel_a2.clear(); self.sel_b1.clear(); self.sel_b2.clear()
+        for v in self.sel.values(): v.clear()
 
     def _row(self, r):
-        R = 'A' if r == 0 else 'B'
+        R = ROWS[r]
         g = lambda k: getattr(self, f'{R}_{k}')
         return (g('mod'), g('col'),
                 (g('l1_txt'), g('l1_sp'), g('l1_fn'), g('l1_sz'), g('l1_bd'), g('l1_it')),
@@ -1219,13 +1220,13 @@ class PatchPanelCanvas(QWidget):
         for gx in range(14, w, 22):
             for gy in range(14, h, 22): painter.drawPoint(gx, gy)
 
-        panel_h = 120 if self.rows_count == 1 else 180
+        panel_h = {1: 120, 2: 180}.get(self.rows_count, 250)
         scale = (w - 80) / 482.6; p_x = 40
         p_y = max(44.0, (h - panel_h) / 2 - 8)
         s_w_mm = (self.ports_count * self.spacing) + self.center_gap + (2 * self.side_margin)
         s_x = p_x + (((482.6 - s_w_mm) / 2) * scale)
 
-        self.hit_a1.clear(); self.hit_a2.clear(); self.hit_b1.clear(); self.hit_b2.clear()
+        for d in self.hit.values(): d.clear()
         panel = QRectF(p_x, p_y, 482.6 * scale, panel_h)
 
         # caption above the panel
@@ -1278,13 +1279,13 @@ class PatchPanelCanvas(QWidget):
             painter.drawRoundedRect(QRectF(s_x, b_y - 1, s_w_mm * scale, 26), 3, 3)
 
             mod, col, L1, L2 = self._row(r)
-            key = 'a' if r == 0 else 'b'
-            h1, h2 = (self.hit_a1, self.hit_a2) if r == 0 else (self.hit_b1, self.hit_b2)
-            s1, s2 = (self.sel_a1, self.sel_a2) if r == 0 else (self.sel_b1, self.sel_b2)
+            key = 'abc'[r]
+            h1, h2 = self.hit[key + '1'], self.hit[key + '2']
+            s1, s2 = self.sel[key + '1'], self.sel[key + '2']
 
             for i in range(self.ports_count):
                 x_px = s_x + (self.get_x_mm(i) * scale)
-                j_x, j_y = x_px + ((self.spacing / 2) * scale), (b_y + 39 if r == 0 else b_y - 15)
+                j_x, j_y = x_px + ((self.spacing / 2) * scale), (b_y + 39 if r == 0 or self.rows_count == 3 else b_y - 15)
                 self._draw_jack(painter, j_x, j_y, self.spacing * scale)
 
             for i in range(self.ports_count):
@@ -1340,7 +1341,7 @@ class PatchPanelCanvas(QWidget):
         painter.end()
 
     def _hit_at(self, pt):
-        for key, d in (('a1', self.hit_a1), ('a2', self.hit_a2), ('b1', self.hit_b1), ('b2', self.hit_b2)):
+        for key, d in self.hit.items():
             for i, r in d.items():
                 if r.contains(pt): return (key, i)
         return None
@@ -1367,24 +1368,15 @@ class PatchPanelCanvas(QWidget):
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
             pt = event.position() if hasattr(event, 'position') else event.pos()
-            ca1, ca2, cb1, cb2 = None, None, None, None
-            for i, r in self.hit_a1.items():
-                if r.contains(pt): ca1 = i; break
-            for i, r in self.hit_a2.items():
-                if r.contains(pt): ca2 = i; break
-            for i, r in self.hit_b1.items():
-                if r.contains(pt): cb1 = i; break
-            for i, r in self.hit_b2.items():
-                if r.contains(pt): cb2 = i; break
+            found = {}
+            for k, d in self.hit.items():
+                for i, r in d.items():
+                    if r.contains(pt): found[k] = i; break
 
             mod = QApplication.keyboardModifiers()
             if not (mod & Qt.ControlModifier) and not (mod & Qt.ShiftModifier):
                 self.clear_selection()
-            
-            if ca1 is not None: self.sel_a1.add(ca1)
-            if ca2 is not None: self.sel_a2.add(ca2)
-            if cb1 is not None: self.sel_b1.add(cb1)
-            if cb2 is not None: self.sel_b2.add(cb2)
+            for k, i in found.items(): self.sel[k].add(i)
             self.selectionChanged.emit(); self.update()
 
 class SingleBayTab(QWidget):
@@ -1463,7 +1455,7 @@ class SingleBayTab(QWidget):
     def status_text(self):
         c = self.canvas
         wm = (c.ports_count * c.spacing) + c.center_gap + (2 * c.side_margin)
-        n = len(c.sel_a1) + len(c.sel_a2) + len(c.sel_b1) + len(c.sel_b2)
+        n = sum(len(v) for v in c.sel.values())
         return (f'{c.bay_id}   ·   {c.panel_model}   ·   {conf_label(c.confidence)}   ·   {c.category}   ·   {c.rows_count} × {c.ports_count} ports   ·   strip {wm:.1f} mm'
                 + (f'   ·   {n} label(s) selected' if n else ''))
 
@@ -1525,10 +1517,10 @@ class SingleBayTab(QWidget):
         def act(s, d):
             for i in s: d[i] = v
         
-        act(c.sel_a1, c.A_l1_fn if k=='font' else c.A_l1_sz if k=='size' else c.A_l1_bd if k=='bold' else c.A_l1_it if k=='italic' else c.A_col if k=='col' else c.A_mod)
-        act(c.sel_a2, c.A_l2_fn if k=='font' else c.A_l2_sz if k=='size' else c.A_l2_bd if k=='bold' else c.A_l2_it if k=='italic' else c.A_col if k=='col' else c.A_mod)
-        act(c.sel_b1, c.B_l1_fn if k=='font' else c.B_l1_sz if k=='size' else c.B_l1_bd if k=='bold' else c.B_l1_it if k=='italic' else c.B_col if k=='col' else c.B_mod)
-        act(c.sel_b2, c.B_l2_fn if k=='font' else c.B_l2_sz if k=='size' else c.B_l2_bd if k=='bold' else c.B_l2_it if k=='italic' else c.B_col if k=='col' else c.B_mod)
+        attr = {'font': 'fn', 'size': 'sz', 'bold': 'bd', 'italic': 'it'}
+        for key, sel in c.sel.items():
+            R, L = key[0].upper(), key[1]
+            act(sel, getattr(c, f'{R}_l{L}_{attr[k]}') if k in attr else getattr(c, f'{R}_{"col" if k == "col" else "mod"}'))
         c.update()
 
     def app_fnt(self, f): self._apply('font', f.family())
@@ -1538,8 +1530,8 @@ class SingleBayTab(QWidget):
     def app_md(self, idx): self._apply('mod', idx==0 and 2 or 1)
     def app_c(self):
         c = self.canvas; cur = QColor('#1F497D')
-        for s, arr in ((c.sel_a1, c.A_col), (c.sel_a2, c.A_col), (c.sel_b1, c.B_col), (c.sel_b2, c.B_col)):
-            if s: cur = QColor(arr[next(iter(s))]); break
+        for key, s in c.sel.items():
+            if s: cur = QColor(getattr(c, f'{key[0].upper()}_col')[next(iter(s))]); break
         col = QColorDialog.getColor(cur, self, 'Label top colour')
         if col.isValid():
             self._apply('col', col.name().upper()); self.b_c.setIcon(color_swatch(col.name()))
@@ -1560,8 +1552,8 @@ class SingleBayTab(QWidget):
             arr[start] = end - start + 1
             for j in range(start + 1, end + 1): arr[j] = 0
             s.clear(); s.add(start)
-        mx(c.sel_a1, c.A_l1_sp, 'A-L1'); mx(c.sel_a2, c.A_l2_sp, 'A-L2')
-        mx(c.sel_b1, c.B_l1_sp, 'B-L1'); mx(c.sel_b2, c.B_l2_sp, 'B-L2')
+        for key, sel in c.sel.items():
+            mx(sel, getattr(c, f'{key[0].upper()}_l{key[1]}_sp'), f'{key[0].upper()}-L{key[1]}')
         c.normalize(); c.update(); self.sync_toolbar()
         if blocked:
             QMessageBox.warning(self, 'Merge blocked',
@@ -1576,31 +1568,26 @@ class SingleBayTab(QWidget):
                 span = arr[i]
                 if span > 1 and any(i <= k < i + span for k in s):
                     for j in range(span): arr[i + j] = 1
-        sp(c.sel_a1, c.A_l1_sp); sp(c.sel_a2, c.A_l2_sp); sp(c.sel_b1, c.B_l1_sp); sp(c.sel_b2, c.B_l2_sp)
+        for key, sel in c.sel.items(): sp(sel, getattr(c, f'{key[0].upper()}_l{key[1]}_sp'))
         c.normalize(); c.update()
 
     def sync_toolbar(self):
         c = self.canvas; s = None; p_info = ""; t_val = ""
-        if c.sel_a1: 
-            i = next(iter(c.sel_a1)); s = (i, c.A_l1_fn, c.A_l1_sz, c.A_l1_bd, c.A_l1_it, c.A_mod)
-            p_info = f"Row A - Line 1 (J{i+1:02d})"; t_val = c.A_l1_txt[i]; self.cmb_line.setCurrentIndex(0)
-        elif c.sel_a2: 
-            i = next(iter(c.sel_a2)); s = (i, c.A_l2_fn, c.A_l2_sz, c.A_l2_bd, c.A_l2_it, c.A_mod)
-            p_info = f"Row A - Line 2 (J{i+1:02d})"; t_val = c.A_l2_txt[i]; self.cmb_line.setCurrentIndex(1)
-        elif c.sel_b1: 
-            i = next(iter(c.sel_b1)); s = (i, c.B_l1_fn, c.B_l1_sz, c.B_l1_bd, c.B_l1_it, c.B_mod)
-            p_info = f"Row B - Line 1 (J{i+1:02d})"; t_val = c.B_l1_txt[i]; self.cmb_line.setCurrentIndex(0)
-        elif c.sel_b2: 
-            i = next(iter(c.sel_b2)); s = (i, c.B_l2_fn, c.B_l2_sz, c.B_l2_bd, c.B_l2_it, c.B_mod)
-            p_info = f"Row B - Line 2 (J{i+1:02d})"; t_val = c.B_l2_txt[i]; self.cmb_line.setCurrentIndex(1)
-        
+        R = None
+        for key in SEL_KEYS:
+            if c.sel[key]:
+                R, L = key[0].upper(), key[1]; i = next(iter(c.sel[key])); g = lambda a: getattr(c, f'{R}_l{L}_{a}')
+                s = (i, g('fn'), g('sz'), g('bd'), g('it'), getattr(c, f'{R}_mod'))
+                p_info = f"Row {R} - Line {L} (J{i+1:02d})"; t_val = g('txt')[i]; self.cmb_line.setCurrentIndex(int(L) - 1)
+                break
+
         if s:
             i, fn, sz, bd, it, md = s
             self.f_cb.blockSignals(True); self.s_sp.blockSignals(True); self.c_md.blockSignals(True)
             self.f_cb.setCurrentFont(QFont(fn[i])); self.s_sp.setValue(sz[i])
             self.b_b.setChecked(bd[i]); self.b_i.setChecked(it[i])
             self.c_md.setCurrentIndex(0 if md[i] == 2 else 1)
-            self.b_c.setIcon(color_swatch((c.A_col if p_info.startswith('Row A') else c.B_col)[i]))
+            self.b_c.setIcon(color_swatch(getattr(c, f'{R}_col')[i]))
             self.f_cb.blockSignals(False); self.s_sp.blockSignals(False); self.c_md.blockSignals(False)
             
             self.lbl_port.setText(p_info)
@@ -1616,10 +1603,9 @@ class SingleBayTab(QWidget):
 
     def upd_txt(self, text):
         c = self.canvas
-        for i in c.sel_a1: c.A_l1_txt[i] = text
-        for i in c.sel_a2: c.A_l2_txt[i] = text
-        for i in c.sel_b1: c.B_l1_txt[i] = text
-        for i in c.sel_b2: c.B_l2_txt[i] = text
+        for key, sel in c.sel.items():
+            arr = getattr(c, f'{key[0].upper()}_l{key[1]}_txt')
+            for i in sel: arr[i] = text
         c.update()
 
 class JackStripApp(QMainWindow):
@@ -1630,13 +1616,15 @@ class JackStripApp(QMainWindow):
         ('A2_txt', 'A_l2_txt'), ('A2_sp', 'A_l2_sp'), ('A2_f', 'A_l2_fn'), ('A2_s', 'A_l2_sz'), ('A2_b', 'A_l2_bd'), ('A2_i', 'A_l2_it'),
         ('B1_txt', 'B_l1_txt'), ('B1_sp', 'B_l1_sp'), ('B1_f', 'B_l1_fn'), ('B1_s', 'B_l1_sz'), ('B1_b', 'B_l1_bd'), ('B1_i', 'B_l1_it'),
         ('B2_txt', 'B_l2_txt'), ('B2_sp', 'B_l2_sp'), ('B2_f', 'B_l2_fn'), ('B2_s', 'B_l2_sz'), ('B2_b', 'B_l2_bd'), ('B2_i', 'B_l2_it'),
+        ('C_md', 'C_mod'), ('C_col', 'C_col'),
+        ('C1_txt', 'C_l1_txt'), ('C1_sp', 'C_l1_sp'), ('C1_f', 'C_l1_fn'), ('C1_s', 'C_l1_sz'), ('C1_b', 'C_l1_bd'), ('C1_i', 'C_l1_it'),
+        ('C2_txt', 'C_l2_txt'), ('C2_sp', 'C_l2_sp'), ('C2_f', 'C_l2_fn'), ('C2_s', 'C_l2_sz'), ('C2_b', 'C_l2_bd'), ('C2_i', 'C_l2_it'),
     ]
 
     @staticmethod
     def _list_default(attr):
         if attr.endswith('_mod'): return 2
-        if attr == 'A_col': return '#1F497D'
-        if attr == 'B_col': return '#2E75B6'
+        if attr.endswith('_col'): return ROW_COLORS.get(attr[0], '#1F497D')
         if attr.endswith('_txt'): return ''
         if attr.endswith('_sp'): return 1
         if attr.endswith('_fn'): return 'Segoe UI'
@@ -1809,11 +1797,7 @@ class JackStripApp(QMainWindow):
                     'lw': c.label_width, 'lh': c.label_height, 'sp': c.spacing, 
                     'cg': c.center_gap, 'sm': c.side_margin, 'tl': c.total_length,
                     'conf': c.confidence, 'src': c.conf_source,
-                    'A_md': c.A_mod, 'B_md': c.B_mod, 'A_col': c.A_col, 'B_col': c.B_col,
-                    'A1_txt': c.A_l1_txt, 'A1_sp': c.A_l1_sp, 'A1_f': c.A_l1_fn, 'A1_s': c.A_l1_sz, 'A1_b': c.A_l1_bd, 'A1_i': c.A_l1_it,
-                    'A2_txt': c.A_l2_txt, 'A2_sp': c.A_l2_sp, 'A2_f': c.A_l2_fn, 'A2_s': c.A_l2_sz, 'A2_b': c.A_l2_bd, 'A2_i': c.A_l2_it,
-                    'B1_txt': c.B_l1_txt, 'B1_sp': c.B_l1_sp, 'B1_f': c.B_l1_fn, 'B1_s': c.B_l1_sz, 'B1_b': c.B_l1_bd, 'B1_i': c.B_l1_it,
-                    'B2_txt': c.B_l2_txt, 'B2_sp': c.B_l2_sp, 'B2_f': c.B_l2_fn, 'B2_s': c.B_l2_sz, 'B2_b': c.B_l2_bd, 'B2_i': c.B_l2_it
+                    **{key: getattr(c, attr) for key, attr in self.PROJECT_LIST_KEYS},
                 })
             with open(fp, 'w', encoding='utf-8') as f: json.dump(d, f, ensure_ascii=False, indent=4)
             QMessageBox.information(self, 'Saved', 'Project Saved Successfully!')
@@ -1842,7 +1826,7 @@ class JackStripApp(QMainWindow):
                     c.panel_model = safe_str(x.get('mod'), c.panel_model)
                     c.category = safe_str(x.get('cat'), 'Audio')
                     c.ports_count = min(safe_int(x.get('pc'), 48), MAX_PORTS)
-                    c.rows_count = min(max(safe_int(x.get('rc'), 2), 1), 2)
+                    c.rows_count = min(max(safe_int(x.get('rc'), 2), 1), len(ROWS))
 
                     c.label_width = safe_float(x.get('lw'), 8.46)
                     c.label_height = safe_float(x.get('lh'), 8.0)
@@ -1877,13 +1861,12 @@ class JackStripApp(QMainWindow):
             with pd.ExcelWriter(fp, engine='openpyxl') as w:
                 for i, t in enumerate(self.bays):
                     c = t.canvas
-                    d = {'Port #': [f'J{j+1:02d}' for j in range(c.ports_count)], 'A Mode (1/2)': c.A_mod[:c.ports_count], 'A Color': c.A_col[:c.ports_count],
-                         'A L1 Txt': c.A_l1_txt[:c.ports_count], 'A L1 Spn': c.A_l1_sp[:c.ports_count], 'A L1 Fnt': c.A_l1_fn[:c.ports_count], 'A L1 Sz': c.A_l1_sz[:c.ports_count], 'A L1 Bld': c.A_l1_bd[:c.ports_count], 'A L1 Itl': c.A_l1_it[:c.ports_count],
-                         'A L2 Txt': c.A_l2_txt[:c.ports_count], 'A L2 Spn': c.A_l2_sp[:c.ports_count], 'A L2 Fnt': c.A_l2_fn[:c.ports_count], 'A L2 Sz': c.A_l2_sz[:c.ports_count], 'A L2 Bld': c.A_l2_bd[:c.ports_count], 'A L2 Itl': c.A_l2_it[:c.ports_count]}
-                    if c.rows_count == 2:
-                        d.update({'B Mode (1/2)': c.B_mod[:c.ports_count], 'B Color': c.B_col[:c.ports_count],
-                                  'B L1 Txt': c.B_l1_txt[:c.ports_count], 'B L1 Spn': c.B_l1_sp[:c.ports_count], 'B L1 Fnt': c.B_l1_fn[:c.ports_count], 'B L1 Sz': c.B_l1_sz[:c.ports_count], 'B L1 Bld': c.B_l1_bd[:c.ports_count], 'B L1 Itl': c.B_l1_it[:c.ports_count],
-                                  'B L2 Txt': c.B_l2_txt[:c.ports_count], 'B L2 Spn': c.B_l2_sp[:c.ports_count], 'B L2 Fnt': c.B_l2_fn[:c.ports_count], 'B L2 Sz': c.B_l2_sz[:c.ports_count], 'B L2 Bld': c.B_l2_bd[:c.ports_count], 'B L2 Itl': c.B_l2_it[:c.ports_count]})
+                    n = c.ports_count; d = {'Port #': [f'J{j+1:02d}' for j in range(n)]}
+                    for R in ROWS[:c.rows_count]:
+                        d[f'{R} Mode (1/2)'] = getattr(c, f'{R}_mod')[:n]; d[f'{R} Color'] = getattr(c, f'{R}_col')[:n]
+                        for L in ('1', '2'):
+                            for col, a in (('Txt', 'txt'), ('Spn', 'sp'), ('Fnt', 'fn'), ('Sz', 'sz'), ('Bld', 'bd'), ('Itl', 'it')):
+                                d[f'{R} L{L} {col}'] = getattr(c, f'{R}_l{L}_{a}')[:n]
                     pd.DataFrame(d).to_excel(w, sheet_name=f'PB_{i+1:02d}', index=False)
                     p_d = {'Parameter': ['Bay ID', 'Model', 'Category', 'Ports', 'Rows', 'L_W', 'L_H', 'Pitch', 'Gap', 'Margin', 'Length', 'Confidence', 'Source'],
                            'Value': [c.bay_id, c.panel_model, c.category, c.ports_count, c.rows_count, c.label_width, c.label_height, c.spacing, c.center_gap, c.side_margin, c.total_length, c.confidence, c.conf_source]}
@@ -1922,7 +1905,7 @@ class JackStripApp(QMainWindow):
                     c.panel_model = safe_str(p.get('Model'), c.panel_model)
                     c.category = safe_str(p.get('Category'), c.category)
                     c.ports_count = min(safe_int(p.get('Ports'), c.ports_count), MAX_PORTS)
-                    c.rows_count = min(max(safe_int(p.get('Rows'), c.rows_count), 1), 2)
+                    c.rows_count = min(max(safe_int(p.get('Rows'), c.rows_count), 1), len(ROWS))
                     c.label_width = safe_float(p.get('L_W'), c.label_width)
                     c.label_height = safe_float(p.get('L_H'), c.label_height)
                     c.spacing = safe_float(p.get('Pitch'), c.spacing)
@@ -1933,7 +1916,7 @@ class JackStripApp(QMainWindow):
                     if lvl in CONF_LEVELS: c.confidence, c.conf_source = lvl, safe_str(p.get('Source'), '')
                     else: c.confidence, c.conf_source = derive_confidence(c, self.library)
 
-                rows = ['A', 'B'] if c.rows_count == 2 else ['A']
+                rows = list(ROWS[:c.rows_count])
                 for i, r in df.iterrows():
                     if i >= MAX_PORTS: break
                     for R in rows:
@@ -2065,7 +2048,7 @@ class JackStripApp(QMainWindow):
                 dy += 5 * my
 
                 for r in range(c.rows_count):
-                    R = 'A' if r == 0 else 'B'
+                    R = ROWS[r]
                     mod = getattr(c, f'{R}_mod'); col = getattr(c, f'{R}_col')
                     lines = {L: tuple(getattr(c, f'{R}_l{L}_{k}') for k in ('txt', 'sp', 'fn', 'sz', 'bd', 'it')) for L in (1, 2)}
 
@@ -2075,7 +2058,7 @@ class JackStripApp(QMainWindow):
                     f_num = QFont(UI_FONT); f_num.setPixelSize(int(2*my))
                     for i in range(ps, pe):
                         jx = sx + (x_mm(i) + c.spacing / 2) * mx
-                        sy = dy + (lh * my) + (4 * my) if r == 0 else dy - (6 * my)
+                        sy = dy + (lh * my) + (4 * my) if r == 0 or c.rows_count == 3 else dy - (6 * my)
                         ptr_p.setPen(QPen(QColor('#000000'), 1)); ptr_p.setBrush(Qt.NoBrush)
                         ptr_p.drawEllipse(QPointF(jx, sy), 2.5 * mx, 2.5 * my)
                         ptr_p.setFont(f_num)

@@ -26,7 +26,14 @@
   ⚙ Adjust refuses values that would push the first/last label past the strip end.
 - New templates using it: **Canford termination panel 1U 1x12 9-pin D-sub** (template 154: 37.5 mm pitch, end
   jacks 10.05 mm from the ends, labels 20.1 mm) and **Bittree XLR bulkhead / PS16DB25QX 1x16 1RU** (DS380-10:
-  26.67 mm pitch, labels 20.5 mm). **43 manufacturer-verified models.**
+  26.67 mm pitch, labels 20.5 mm).
+
+## Panels with three strips
+- A bay can now have **1, 2 or 3 designation strips** (rows A, B, C) — on screen, in selection / merge / split /
+  text editing, printing (including A3 diagonal), project files (`C_…` keys) and Excel (`C …` columns).
+  Older projects open unchanged. Add panel allows 3 rows.
+- New templates: **Bittree Mini-WECo 3x32 2RU** (MW96T-DS430-10) and **Canford MUSA 3G HD 2U 3x16 two-way /
+  monitoring (48-4370, template 148)**. **45 manufacturer-verified models.**
 
 ## Licence
 - JackStrip PRO is now open source under the **MIT License** (© 2026 Ebada Mohamed Ahmed) — see `LICENSE`.

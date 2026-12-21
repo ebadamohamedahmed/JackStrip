@@ -259,7 +259,7 @@ def test_library_lives_next_to_program_not_current_folder():
 
 def test_v98_manufacturer_templates():
     canford = {k: v for k, v in M.VERIFIED_TEMPLATES.items() if k.startswith('Canford')}
-    assert len(canford) == 10
+    assert len(canford) == 11
     b = canford['Canford Bantam jackfield 1U 2x48 mono-pitch, centre-space (45-4150)']
     assert (b['spacing'], b['center_gap'], b['side_margin'], b['total_length'], b['label_height']) == (8.7, 5.09, 4.95, 432.59, 8.0)
     t6 = canford['Canford microMUSA 12G UHD 1U 2x24 (48-4501)']
@@ -277,14 +277,14 @@ def test_v98_manufacturer_templates():
 
 def test_v99_bittree_templates():
     bt = {k: v for k, v in M.VERIFIED_TEMPLATES.items() if k.startswith('Bittree')}
-    assert len(bt) == 11
+    assert len(bt) == 12
     t = bt['Bittree 968 / PS96DB25i 2x48 TT 1RU (DS250-10)']
     assert (t['ports'], t['rows'], t['spacing'], t['total_length'], t['label_height']) == (48, 2, 8.5078, 420.624, 5.59)
     t = bt['Bittree Mini-WECo 2x32 2RU (DS870-10)']
     assert (t['ports'], t['spacing'], t['label_height'], t['category']) == (32, 13.0517, 19.05, 'Video')
     assert bt['Bittree PS48DB25F 2x24 TT desktop (DS800-04)']['total_length'] == 228.6
     for n, t in bt.items():
-        assert 'Bittree designation strip template' in t['source'] and t['rows'] in (1, 2), n
+        assert 'Bittree designation strip template' in t['source'] and t['rows'] in (1, 2, 3), n
 
 
 def test_paper_size_choice():
@@ -346,6 +346,26 @@ def test_negative_margin_end_labels_stay_on_strip():
     assert abs((cells[0].center().x() - strip.left()) / mx - 10.05) < 0.02                         # = DWG jack centre
     d2 = M.FineTuneDialog(20.1, 8.0, 37.5, 0.0, -8.7, confidence='manufacturer', source='x')
     d2.w_spin.setValue(30.0); d2.accept(); assert d2.result() != M.QDialog.Accepted                 # refused: overhang
+    w.close()
+
+
+def test_three_strip_panels():
+    w = _window(); t = w.bays[0]
+    t.cmb_mod.setCurrentText('Bittree Mini-WECo 3x32 2RU (DS430-10)'); APP.processEvents(); t.canvas.repaint(); APP.processEvents()
+    c = t.canvas
+    assert c.rows_count == 3 and len(c.hit_c1) == 32                      # third strip is drawn and clickable
+    c.sel_c1.add(4); t.upd_txt('CAM 5 MON'); assert c.C_l1_txt[4] == 'CAM 5 MON'
+    c.clear_selection(); c.sel_c1.update({0, 1}); t.mrg(); assert c.C_l1_sp[:3] == [2, 0, 1]
+    pr, rects = _print_rects(w, QPageSize(QSizeF(520, 400), QPageSize.Millimeter, 'big'), QPageLayout.Portrait)
+    assert len([r for s, r in rects if s == Qt.DashLine]) == 3                # three strips printed
+    fp = os.path.abspath('three.jackstrip')
+    QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: (fp, ''))
+    QFileDialog.getOpenFileName = staticmethod(lambda *a, **k: (fp, ''))
+    w.sv_p(); w.op_p(); APP.processEvents()
+    c = w.bays[0].canvas
+    assert c.rows_count == 3 and c.C_l1_txt[0] == 'VTR-01' and c.C_l1_sp[0] == 2 and c.C_l1_txt[4] == 'CAM 5 MON'
+    m = M.VERIFIED_TEMPLATES['Canford MUSA 3G HD 2U 3x16, two-way / monitoring (48-4370)']
+    assert (m['rows'], m['spacing'], m['side_margin'], m['total_length']) == (3, 16.68, 82.86, 432.6)
     w.close()
 
 
