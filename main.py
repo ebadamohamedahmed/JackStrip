@@ -629,6 +629,58 @@ VERIFIED_TEMPLATES.update({
     'Canford MUSA 3G HD 2U 2x20 (48-4344/4345)':          _canford(20, 16.68, 432.0, 7.5, '48-4344', 150),
     'Canford MUSA 3G HD 2U 2x24 (48-4348/4349)':          _canford(24, 16.68, 432.0, 7.5, '48-4348', 152),
 })
+
+# ✅ BITTREE patchbays (added V9.9, 21-12-2026)
+# Source 1 — pitch and printed label height: Bittree's own "Designation Strip Template" DOCX linked on each product
+#            page (cdn.shopify.com/s/files/1/0982/9080/files/<name>.docx). The Word table uses fixed column widths
+#            in twips (1/1440 inch): pitch = sum of the jack columns / number of jacks; label height = the template's
+#            exact row height. TT: 24 jacks = 11576 twips → 8.5078 mm ("Mono (Even) Spacing").
+#            Mini-WECo: 16 jacks = 11839 twips → 13.0517 mm (columns alternate 749/749/720 twips, ≤0.16 mm per cell,
+#            not cumulative). Keystone: 1008 twips → 17.78 mm.
+# Source 2 — strip length: Bittree designation strip product page (DSxxx-yy-ASSY "Product Features", inches):
+#            DS250-10 / DS800-10 / DS800-10SA / DS870-10 = 16.56" (420.624 mm), DS800-04 = 9" (228.6 mm),
+#            DS430-10 = 16.9" (429.26 mm). Each strip page lists the patchbays it fits.
+# Derived, not printed: label_width = pitch; side_margin = (strip − N × pitch) / 2 (jacks centred on the strip).
+# rows = number of designation strips in Bittree's template (OUT + IN rows → 2).
+# Not added (21-12-2026): 3x32 Mini-WECo (3 strips, JackStrip supports 2), XLR/PS1625QX (narrower edge cells),
+#            488/489 long-frame and GigE panels (irregular grids / Excel character widths), custom CAP parts, and
+#            panels whose template is "Coming Soon" or DWG-only.
+_TW = 25.4 / 1440   # mm per twip
+
+def _bittree(ch, rows, cat, jack_twips_sum, jacks_in_sum, row_twips, strip_in, strip, tmpl, fits):
+    pitch = round(jack_twips_sum / jacks_in_sum * _TW, 4)
+    strip_w = round(strip_in * 25.4, 3); lh = round(row_twips * _TW, 2)
+    return {'ports': ch, 'rows': rows, 'category': cat, 'label_width': pitch, 'label_height': lh, 'spacing': pitch,
+            'total_length': strip_w, 'center_gap': 0.0, 'side_margin': round((strip_w - ch * pitch) / 2, 4),
+            'source': (f'Bittree designation strip template {tmpl}.docx (pitch {jack_twips_sum}/{jacks_in_sum} twips, '
+                       f'label height {row_twips} twips) + Bittree {strip} strip page ({strip_in:g} in long) — fits {fits}. '
+                       f'label_width=pitch and side_margin=(strip-N*pitch)/2 are derived.'),
+            'verified': True}
+
+VERIFIED_TEMPLATES.update({
+    'Bittree 968 / PS96DB25i 2x48 TT 1RU (DS250-10)':
+        _bittree(48, 2, 'Audio', 11576, 24, 317, 16.56, 'DS250-10', 'TT96S-DS250-10', '968/968S 2x48 1RU, PS9625i'),
+    'Bittree 968 / 969 / PS96DB25F 2x48 TT 1.5RU (DS800-10)':
+        _bittree(48, 2, 'Audio', 11576, 24, 979, 16.56, 'DS800-10 / DS800-10SA', 'TT96H-DS800-10',
+                 '968/968S 2x48 1.5RU (DS800-10), 969/969S/969A 2x48 1.5RU and PS9625f (DS800-10SA)'),
+    'Bittree 968 2x48 TT 2RU (DS870-10)':
+        _bittree(48, 2, 'Audio', 11576, 24, 1080, 16.56, 'DS870-10', 'TT96T-DS870-10', '968/968S 2x48 2RU'),
+    'Bittree 969 2x48 TT 2RU front-selectable (DS800-10SA)':
+        _bittree(48, 2, 'Audio', 11576, 24, 979, 16.56, 'DS800-10SA', 'TT96T-DS800-10', '969S/969A 2x48 2RU'),
+    'Bittree PS48DB25F 2x24 TT desktop (DS800-04)':
+        _bittree(24, 2, 'Audio', 11576, 24, 979, 9.0, 'DS800-04', 'TT48H-DS-PS4825', 'ProStudio PS4825f'),
+    'Bittree Mini-WECo 1x32 1RU (DS800-10)':
+        _bittree(32, 1, 'Video', 11839, 16, 979, 16.56, 'DS800-10', 'MW32S-DS800-10', 'Mini-WECo 3G/12G+ 1x32 1RU'),
+    'Bittree Mini-WECo 2x32 1RU (DS250-10)':
+        _bittree(32, 2, 'Video', 11839, 16, 317, 16.56, 'DS250-10', 'MW64S-DS250-10', 'Mini-WECo 3G/12G+ 2x32 1RU'),
+    'Bittree Mini-WECo 2x32 1.5RU (DS800-10)':
+        _bittree(32, 2, 'Video', 11839, 16, 979, 16.56, 'DS800-10', 'MW64H-DS800-10', 'Mini-WECo 3G/12G+ 2x32 1.5RU'),
+    'Bittree Mini-WECo 2x32 2RU (DS870-10)':
+        _bittree(32, 2, 'Video', 11839, 16, 1080, 16.56, 'DS870-10', 'MW64T-DS870-10', 'Mini-WECo 3G/12G+ 2x32 2RU'),
+    'Bittree Keystone 1x24 1RU (DS430-10)':
+        _bittree(24, 1, 'Network / Data', 12096, 12, 533, 16.9, 'DS430-10', 'DSKP124BS-DS430-10',
+                 'DSKP124 flush-mount keystone 1x24 1RU'),
+})
 # 📏 Original factory templates: the author states these are real-world dimensions, not estimates.
 _ORIGINAL_SRC = 'Original JackStrip factory template — real-world dimensions per author (not manufacturer-published).'
 for _n, _t in DEFAULT_TEMPLATES.items():

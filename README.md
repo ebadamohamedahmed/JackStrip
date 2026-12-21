@@ -25,7 +25,7 @@ Built for broadcast work: OB vans, MCRs and studio jackfields.
   calibration line is printed on every page; long panels are split into left/right halves that each fit
   their own cut line.
 - **Templates** — factory templates (TT/Bantam, BNC, Mini-WECO, 12G) plus your own custom panels;
-  **27 models with manufacturer-published dimensions** — Canare patchbays and jack panels, Canford MUSA 3G HD (see below).
+  **37 models with manufacturer-published dimensions** — Canare patchbays and jack panels, Canford MUSA 3G HD, Bittree TT / Mini-WECo / keystone (see below).
 - **Template library kept next to the program** — your custom templates are found however the app is started
   (double-clicked project, shortcut, other folder); the previous library is kept as `.bak` on every save.
 - **Editing** — per-label text, font, size (auto-fit or points), bold/italic, top colour bar, one- or
@@ -84,8 +84,31 @@ strip paper from Canford *Designation strips – Snap-on* (1U: 5.0 mm high, 432 
 
 Not added on purpose: Canford 1U 2x26 (26 × 16.68 mm = 433.7 mm does not fit its 432 mm strip, so the published
 pitch is ambiguous for that panel), Canford 3U 4x24 (strip count not published), Canare 32MD-ST-4U
-(32 × 13.5 mm exceeds its 431.8 mm strip). Neutrik NPPA, Bittree, Switchcraft and ADC do not publish
+(32 × 13.5 mm exceeds its 431.8 mm strip). Neutrik NPPA, Switchcraft and ADC do not publish
 designation-strip dimensions in text form, so they are not included yet — measure yours and save it as 📏 Measured.
+
+### Bittree
+Pitch and printed label height from Bittree's own **Designation Strip Template** (.docx, linked on each product page
+on bittree.com). The Word tables use fixed column widths in twips (1/1440 in): pitch = jack columns ÷ jacks.
+Strip length from the Bittree designation-strip product page (DS250-10 / DS800-10 / DS800-10SA / DS870-10 = 16.56 in,
+DS800-04 = 9 in, DS430-10 = 16.9 in), which also lists the patchbays each strip fits.
+
+| Model in JackStrip | Jacks/row | Rows | Pitch (mm) | Strip (mm) | Bittree template |
+|---|---|---|---|---|---|
+| Bittree 968 / PS96DB25i 2x48 TT 1RU (DS250-10) | 48 | 2 | 8.5078 | 420.624 × 5.59 | TT96S-DS250-10 |
+| Bittree 968 / 969 / PS96DB25F 2x48 TT 1.5RU (DS800-10) | 48 | 2 | 8.5078 | 420.624 × 17.27 | TT96H-DS800-10 |
+| Bittree 968 2x48 TT 2RU (DS870-10) | 48 | 2 | 8.5078 | 420.624 × 19.05 | TT96T-DS870-10 |
+| Bittree 969 2x48 TT 2RU front-selectable (DS800-10SA) | 48 | 2 | 8.5078 | 420.624 × 17.27 | TT96T-DS800-10 |
+| Bittree PS48DB25F 2x24 TT desktop (DS800-04) | 24 | 2 | 8.5078 | 228.6 × 17.27 | TT48H-DS-PS4825 |
+| Bittree Mini-WECo 1x32 1RU (DS800-10) | 32 | 1 | 13.0517 | 420.624 × 17.27 | MW32S-DS800-10 |
+| Bittree Mini-WECo 2x32 1RU (DS250-10) | 32 | 2 | 13.0517 | 420.624 × 5.59 | MW64S-DS250-10 |
+| Bittree Mini-WECo 2x32 1.5RU (DS800-10) | 32 | 2 | 13.0517 | 420.624 × 17.27 | MW64H-DS800-10 |
+| Bittree Mini-WECo 2x32 2RU (DS870-10) | 32 | 2 | 13.0517 | 420.624 × 19.05 | MW64T-DS870-10 |
+| Bittree Keystone 1x24 1RU (DS430-10) | 24 | 1 | 17.78 | 429.26 × 9.4 | DSKP124BS-DS430-10 |
+
+Not added yet: Mini-WECo 3x32 2RU (three strips), XLR bulkheads / PS1625QX (edge cells narrower than the pitch),
+488/489 long-frame and GigE panels (irregular grids or Excel character widths), and panels whose template is
+"Coming Soon" or only a DWG drawing.
 
 ## Run from source
 ```bat
@@ -131,7 +154,7 @@ docs/screenshots/     README images             tests/     smoke tests
 - **معايرة الطابعة:** صفحة مسطرة 200×150 مم، تقيسها وتُدخل القياس، فتُصحَّح كل طباعة لاحقة على نفس الطابعة.
 - **درجة الثقة لكل قالب:** ✅ بيانات المصنّع · 📏 مقاس (مع المصدر) · ⚠️ تقديري · ✏️ معدّل، مع تحذير قبل طباعة أبعاد غير مؤكدة.
 - **طباعة دقيقة:** الخانات تتبع خطوة الجاكات الفعلية والفجوة الوسطى والهوامش، مع خط معايرة 10 سم في كل صفحة.
-- **قوالب موثّقة:** 27 موديلاً بأبعاد منشورة من الشركة المصنّعة (Canare و Canford MUSA)، إضافة إلى قوالبك الخاصة.
+- **قوالب موثّقة:** 37 موديلاً بأبعاد منشورة من الشركة المصنّعة (Canare و Canford MUSA و Bittree)، إضافة إلى قوالبك الخاصة.
 - **مكتبة القوالب بجانب البرنامج:** تظهر قوالبك مهما كانت طريقة فتح البرنامج، مع نسخة احتياطية `.bak` عند كل حفظ.
 - **تحرير سهل:** نص وخط ولون ودمج وتقسيم لكل ملصق، حتى 20 لوحة في المشروع الواحد.
 - **Excel:** تصدير واستيراد كامل للبيانات.

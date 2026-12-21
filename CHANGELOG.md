@@ -1,3 +1,17 @@
+# JackStrip PRO — V9.9 (in progress)
+
+## Template library — Bittree added (27 → 37 manufacturer-verified models)
+- **Bittree TT audio:** 968/968S/PS96DB25i 2x48 1RU, 968/969/PS96DB25F 2x48 1.5RU, 968 2x48 2RU,
+  969 2x48 2RU front-selectable, PS48DB25F 2x24 desktop.
+- **Bittree Mini-WECo video (3G / 12G+):** 1x32 1RU, 2x32 1RU, 2x32 1.5RU, 2x32 2RU.
+- **Bittree keystone data:** DSKP124 1x24 1RU.
+- Pitch and label height from Bittree's own designation-strip templates (.docx, fixed twip column widths);
+  strip length from Bittree's designation-strip product pages. Every model is ✅ with its source in the tooltip.
+- Not added yet: Mini-WECo 3x32 (3 strips), XLR / PS1625QX, 488/489 long-frame, GigE panels,
+  and panels whose template is "Coming Soon" or DWG-only.
+
+---
+
 # JackStrip PRO — V9.8 (19-12-2026)
 
 ## Template library — more manufacturer-verified models (13 → 27)

@@ -270,6 +270,18 @@ def test_v98_manufacturer_templates():
         assert M.template_confidence(M.DEFAULT_TEMPLATES[n]) == 'manufacturer', n
 
 
+def test_v99_bittree_templates():
+    bt = {k: v for k, v in M.VERIFIED_TEMPLATES.items() if k.startswith('Bittree')}
+    assert len(bt) == 10
+    t = bt['Bittree 968 / PS96DB25i 2x48 TT 1RU (DS250-10)']
+    assert (t['ports'], t['rows'], t['spacing'], t['total_length'], t['label_height']) == (48, 2, 8.5078, 420.624, 5.59)
+    t = bt['Bittree Mini-WECo 2x32 2RU (DS870-10)']
+    assert (t['ports'], t['spacing'], t['label_height'], t['category']) == (32, 13.0517, 19.05, 'Video')
+    assert bt['Bittree PS48DB25F 2x24 TT desktop (DS800-04)']['total_length'] == 228.6
+    for n, t in bt.items():
+        assert 'Bittree designation strip template' in t['source'] and t['rows'] in (1, 2), n
+
+
 if __name__ == '__main__':
     tests = [v for k, v in sorted(globals().items()) if k.startswith('test_') and callable(v)]
     for fn in tests:
