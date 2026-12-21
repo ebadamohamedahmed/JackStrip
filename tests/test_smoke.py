@@ -152,7 +152,7 @@ def test_point_size_is_physical_on_printer():
 
 def test_verified_templates_are_consistent():
     for name, t in M.VERIFIED_TEMPLATES.items():
-        span = t['ports'] * t['spacing'] + 2 * t['side_margin']
+        span = t['ports'] * t['spacing'] + t.get('center_gap', 0.0) + 2 * t['side_margin']
         assert abs(span - t['total_length']) < 0.01 and t['side_margin'] >= 0, name
         assert t.get('source') and t.get('verified') is True, name
 
@@ -259,7 +259,9 @@ def test_library_lives_next_to_program_not_current_folder():
 
 def test_v98_manufacturer_templates():
     canford = {k: v for k, v in M.VERIFIED_TEMPLATES.items() if k.startswith('Canford')}
-    assert len(canford) == 6
+    assert len(canford) == 9
+    b = canford['Canford Bantam jackfield 1U 2x48 mono-pitch, centre-space (45-4150)']
+    assert (b['spacing'], b['center_gap'], b['side_margin'], b['total_length'], b['label_height']) == (8.7, 5.09, 4.95, 432.59, 8.0)
     t6 = canford['Canford microMUSA 12G UHD 1U 2x24 (48-4501)']
     assert (t6['ports'], t6['rows'], t6['spacing'], t6['total_length'], t6['label_height'], t6['side_margin']) == \
         (24, 2, 18.4, 444.0, 5.0, 1.2)

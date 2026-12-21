@@ -14,7 +14,11 @@
 
 ## Templates
 - **Canford microMUSA 12G UHD 1U 2x24 (48-4501)** — pitch 18.4 mm from Canford designation strip template 179,
-  two 444 × 5 mm type 1 strips from the product page. 38 manufacturer-verified models.
+  two 444 × 5 mm type 1 strips from the product page.
+- **From Canford's DWG templates** (read in AutoCAD: strip outline, jack-centre lines, pitch dimension):
+  B-Gauge jackfield 1U 2x20 (45-4210, template 138), Bantam jackfield 1U 2x48 mono-pitch with centre space
+  (45-4150, template 176 — 8.7 mm pitch, 13.79 mm across the centre), 4.1mm connection panel 32-way PA1/114
+  (template 181). Printed label centres match the DWG jack centres exactly. **41 manufacturer-verified models.**
 
 ## Licence
 - JackStrip PRO is now open source under the **MIT License** (© 2026 Ebada Mohamed Ahmed) — see `LICENSE`.

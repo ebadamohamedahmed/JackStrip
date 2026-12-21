@@ -25,7 +25,7 @@ Built for broadcast work: OB vans, MCRs and studio jackfields.
   calibration line is printed on every page; long panels are split into left/right halves that each fit
   their own cut line.
 - **Templates** — factory templates (TT/Bantam, BNC, Mini-WECO, 12G) plus your own custom panels;
-  **38 models with manufacturer-published dimensions** — Canare patchbays and jack panels, Canford MUSA 3G HD, Bittree TT / Mini-WECo / keystone (see below).
+  **41 models with manufacturer-published dimensions** — Canare patchbays and jack panels, Canford MUSA 3G HD, Bittree TT / Mini-WECo / keystone (see below).
 - **Template library kept next to the program** — your custom templates are found however the app is started
   (double-clicked project, shortcut, other folder); the previous library is kept as `.bak` on every save.
 - **Editing** — per-label text, font, size (auto-fit or points), bold/italic, top colour bar, one- or
@@ -82,6 +82,17 @@ strip paper from Canford *Designation strips – Snap-on* (1U: 5.0 mm high, 432 
 | Canford MUSA 3G HD 2U 2x20 (48-4344/4345) | 20 | 16.68 | 432 × 7.5 | 150 |
 | Canford MUSA 3G HD 2U 2x24 (48-4348/4349) | 24 | 16.68 | 432 × 7.5 | 152 |
 | Canford microMUSA 12G UHD 1U 2x24 (48-4501) | 24 | 18.4 | 444 × 5.0 | 179 |
+
+Read from Canford's own DWG designation-strip templates (strip outline, jack-centre lines and "TYP." pitch dimension):
+
+| Model in JackStrip | Jacks/row | Rows | Pitch (mm) | Centre space | Strip (mm) | Canford template |
+|---|---|---|---|---|---|---|
+| Canford B-Gauge jackfield 1U 2x20 mono-pitch (45-4210) | 20 | 2 | 16.68 | – | 432.6 × 5.0 | 138 |
+| Canford Bantam jackfield 1U 2x48 mono-pitch, centre-space (45-4150) | 48 | 2 | 8.7 | +5.09 mm (13.79 c/c) | 432.6 × 8.0 | 176 |
+| Canford 4.1mm connection panel 32-way PA1/114 | 32 | 1 | 12.7 | – | 432.6 × 8.0 | 181 |
+
+Not added yet: D-sub termination panel 1x12 (template 154 — 37.5 mm pitch with the end labels narrower than the pitch)
+and MUSA 2U 3x16 (template 148 — three strips).
 
 Not added on purpose: Canford 1U 2x26 (26 × 16.68 mm = 433.7 mm does not fit its 432 mm strip, so the published
 pitch is ambiguous for that panel), Canford 3U 4x24 (strip count not published), Canare 32MD-ST-4U
@@ -164,7 +175,7 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 - **معايرة الطابعة:** صفحة مسطرة 200×150 مم، تقيسها وتُدخل القياس، فتُصحَّح كل طباعة لاحقة على نفس الطابعة.
 - **درجة الثقة لكل قالب:** ✅ بيانات المصنّع · 📏 مقاس (مع المصدر) · ⚠️ تقديري · ✏️ معدّل، مع تحذير قبل طباعة أبعاد غير مؤكدة.
 - **طباعة دقيقة:** الخانات تتبع خطوة الجاكات الفعلية والفجوة الوسطى والهوامش، مع خط معايرة 10 سم في كل صفحة.
-- **قوالب موثّقة:** 38 موديلاً بأبعاد منشورة من الشركة المصنّعة (Canare و Canford MUSA و Bittree)، إضافة إلى قوالبك الخاصة.
+- **قوالب موثّقة:** 41 موديلاً بأبعاد منشورة من الشركة المصنّعة (Canare و Canford MUSA و Bittree)، إضافة إلى قوالبك الخاصة.
 - **مكتبة القوالب بجانب البرنامج:** تظهر قوالبك مهما كانت طريقة فتح البرنامج، مع نسخة احتياطية `.bak` عند كل حفظ.
 - **تحرير سهل:** نص وخط ولون ودمج وتقسيم لكل ملصق، حتى 20 لوحة في المشروع الواحد.
 - **Excel:** تصدير واستيراد كامل للبيانات.

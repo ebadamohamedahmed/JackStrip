@@ -668,6 +668,30 @@ VERIFIED_TEMPLATES.update({
     'Canford microMUSA 12G UHD 1U 2x24 (48-4501)':         _canford(24, 18.4, 444.0, 5.0, '48-4501', 179),
 })
 
+# ✅ CANFORD jackfields / connection panels read from Canford's own DWG templates (added V9.10, 21-12-2026)
+# Source: "Designation Template NNN.zip" on the canford.co.uk product page; geometry read in AutoCAD 2021 (ObjectDBX):
+#   strip = polyline on layer "Designation Strip"; jack centres = lines on layer "Text Centres"; pitch = "TYP." dim.
+#   side_margin = first jack centre − pitch/2; center_gap = centre-to-centre across the gap − pitch.
+def _canford_dwg(ch, rows, cat, pitch, first_c, strip_w, strip_h, gap, page, tmpl):
+    sm = round(first_c - pitch / 2, 3)
+    assert abs(ch * pitch + gap + 2 * sm - strip_w) < 0.02, page
+    return {'ports': ch, 'rows': rows, 'category': cat, 'label_width': pitch, 'label_height': strip_h, 'spacing': pitch,
+            'total_length': round(ch * pitch + gap + 2 * sm, 3), 'center_gap': gap, 'side_margin': sm,
+            'source': (f'Canford {page}: Canford designation strip template {tmpl} (DWG): strip {strip_w:g} x {strip_h:g} mm, '
+                       f'pitch {pitch:g} mm, first jack centre {first_c:g} mm from the strip end'
+                       + (f', centre space {gap + pitch:g} mm between jacks {ch // 2} and {ch // 2 + 1}' if gap else '')
+                       + '. label_width=pitch and side_margin=first centre-pitch/2 are derived.'),
+            'verified': True}
+
+VERIFIED_TEMPLATES.update({
+    'Canford B-Gauge jackfield 1U 2x20 mono-pitch (45-4210)':
+        _canford_dwg(20, 2, 'Audio', 16.68, 57.84, 432.6, 5.0, 0.0, '45-4210', 138),
+    'Canford Bantam jackfield 1U 2x48 mono-pitch, centre-space (45-4150)':
+        _canford_dwg(48, 2, 'Audio', 8.7, 9.3, 432.6, 8.0, 5.09, '45-4150', 176),
+    'Canford 4.1mm connection panel 32-way PA1/114':
+        _canford_dwg(32, 1, 'Audio', 12.7, 19.45, 432.6, 8.0, 0.0, 'PA1/114', 181),
+})
+
 # ✅ BITTREE patchbays (added V9.9, 21-12-2026)
 # Source 1 — pitch and printed label height: Bittree's own "Designation Strip Template" DOCX linked on each product
 #            page (cdn.shopify.com/s/files/1/0982/9080/files/<name>.docx). The Word table uses fixed column widths
