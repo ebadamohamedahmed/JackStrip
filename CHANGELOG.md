@@ -1,3 +1,11 @@
+# JackStrip PRO — repository (21-12-2026)
+
+## Licence
+- JackStrip PRO is now open source under the **MIT License** (© 2026 Ebada Mohamed Ahmed) — see `LICENSE`.
+- `THIRD_PARTY_NOTICES.md` lists the libraries bundled in the EXE and their licences (PySide6 / Qt: LGPL-3.0).
+
+---
+
 # JackStrip PRO — V9.9 (21-12-2026)
 
 ## Template library — Bittree added (27 → 37 manufacturer-verified models)

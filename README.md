@@ -144,6 +144,11 @@ assets/               icon.ico, splash.png      branding/  logo, wordmarks, bran
 docs/screenshots/     README images             tests/     smoke tests
 ```
 
+## License
+**MIT** — © 2026 Ebada Mohamed Ahmed. Free to use, modify and redistribute, including commercially, as long as the
+copyright notice and licence text are kept. See [`LICENSE`](LICENSE). Libraries bundled in the EXE keep their own
+licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
 ## بالعربية
 <div dir="rtl">
 
@@ -162,6 +167,7 @@ docs/screenshots/     README images             tests/     smoke tests
 
 **للتشغيل من الكود:** `pip install -r requirements.txt` ثم `python main.py`
 **لبناء ملف EXE:** شغّل `build_exe.bat`، وسيظهر الملف في مجلد `dist`.
+**الترخيص:** MIT — مجاني للاستخدام والتعديل والتوزيع (حتى تجارياً) بشرط إبقاء نص الترخيص واسم صاحب الحقوق. انظر `LICENSE` و `THIRD_PARTY_NOTICES.md`.
 **عند الطباعة:** اختر Actual size / 100% وليس Fit to page، ثم قِس خط المعايرة.
 
 </div>
