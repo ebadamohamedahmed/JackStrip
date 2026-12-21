@@ -672,15 +672,16 @@ VERIFIED_TEMPLATES.update({
 # Source: "Designation Template NNN.zip" on the canford.co.uk product page; geometry read in AutoCAD 2021 (ObjectDBX):
 #   strip = polyline on layer "Designation Strip"; jack centres = lines on layer "Text Centres"; pitch = "TYP." dim.
 #   side_margin = first jack centre − pitch/2; center_gap = centre-to-centre across the gap − pitch.
-def _canford_dwg(ch, rows, cat, pitch, first_c, strip_w, strip_h, gap, page, tmpl):
+def _canford_dwg(ch, rows, cat, pitch, first_c, strip_w, strip_h, gap, page, tmpl, lw=None):
     sm = round(first_c - pitch / 2, 3)
     assert abs(ch * pitch + gap + 2 * sm - strip_w) < 0.02, page
-    return {'ports': ch, 'rows': rows, 'category': cat, 'label_width': pitch, 'label_height': strip_h, 'spacing': pitch,
+    return {'ports': ch, 'rows': rows, 'category': cat, 'label_width': lw or pitch, 'label_height': strip_h, 'spacing': pitch,
             'total_length': round(ch * pitch + gap + 2 * sm, 3), 'center_gap': gap, 'side_margin': sm,
             'source': (f'Canford {page}: Canford designation strip template {tmpl} (DWG): strip {strip_w:g} x {strip_h:g} mm, '
                        f'pitch {pitch:g} mm, first jack centre {first_c:g} mm from the strip end'
                        + (f', centre space {gap + pitch:g} mm between jacks {ch // 2} and {ch // 2 + 1}' if gap else '')
-                       + '. label_width=pitch and side_margin=first centre-pitch/2 are derived.'),
+                       + (f'. label_width={lw:g} (= 2 x first centre, so the end labels stay on the strip)' if lw else '. label_width=pitch')
+                       + ' and side_margin=first centre-pitch/2 are derived.'),
             'verified': True}
 
 VERIFIED_TEMPLATES.update({
@@ -690,6 +691,8 @@ VERIFIED_TEMPLATES.update({
         _canford_dwg(48, 2, 'Audio', 8.7, 9.3, 432.6, 8.0, 5.09, '45-4150', 176),
     'Canford 4.1mm connection panel 32-way PA1/114':
         _canford_dwg(32, 1, 'Audio', 12.7, 19.45, 432.6, 8.0, 0.0, 'PA1/114', 181),
+    'Canford termination panel 1U 1x12 9-pin D-sub':
+        _canford_dwg(12, 1, 'Network / Data', 37.5, 10.05, 432.6, 8.0, 0.0, '1U 1x12 9-pin D-sub termination panel kit', 154, lw=20.1),
 })
 
 # ✅ BITTREE patchbays (added V9.9, 21-12-2026)
@@ -739,10 +742,18 @@ VERIFIED_TEMPLATES.update({
         _bittree(32, 2, 'Video', 11839, 16, 979, 16.56, 'DS800-10', 'MW64H-DS800-10', 'Mini-WECo 3G/12G+ 2x32 1.5RU'),
     'Bittree Mini-WECo 2x32 2RU (DS870-10)':
         _bittree(32, 2, 'Video', 11839, 16, 1080, 16.56, 'DS870-10', 'MW64T-DS870-10', 'Mini-WECo 3G/12G+ 2x32 2RU'),
+    # XLR / PS1625QX: Bittree's template has 1512-twip cells with shorter end cells (1354 twips), i.e. the end jacks
+    # sit closer to the strip ends than half a pitch → negative side margin and a narrower label (2 x first centre).
+    'Bittree XLR bulkhead / PS16DB25QX 1x16 1RU (DS380-10)':
+        dict(_bittree(16, 1, 'Audio', 12096, 8, 403, 16.56, 'DS380-10', 'SBC16S-DS380-10',
+                      'PS1625QX and XLR to E3 bulkhead panels SBCCRB01/02/09'), label_width=20.5),
     'Bittree Keystone 1x24 1RU (DS430-10)':
         _bittree(24, 1, 'Network / Data', 12096, 12, 533, 16.9, 'DS430-10', 'DSKP124BS-DS430-10',
                  'DSKP124 flush-mount keystone 1x24 1RU'),
 })
+_x = VERIFIED_TEMPLATES['Bittree XLR bulkhead / PS16DB25QX 1x16 1RU (DS380-10)']
+_x['source'] = _x['source'].replace('label_width=pitch', 'label_width=20.5 mm (< 2 x first jack centre 10.29 mm, so the end '
+                                    'labels stay on the strip)')
 # 📏 Original factory templates: the author states these are real-world dimensions, not estimates.
 _ORIGINAL_SRC = 'Original JackStrip factory template — real-world dimensions per author (not manufacturer-published).'
 for _n, _t in DEFAULT_TEMPLATES.items():
@@ -966,6 +977,14 @@ class ParameterSketchWidget(QWidget):
         painter.drawText(20, 92, "◄ Side Margin"); painter.setPen(QPen(QColor('#60A5FA'), 1))
         painter.drawText(int(w / 2 - 45), 92, "◄-- Pitch --►")
 
+MARGIN_TIP = ('Side margin = strip end → edge of the first jack cell (cell width = pitch).\n'
+              'Negative when the end jacks sit closer to the strip ends than half a pitch (e.g. D-sub, XLR panels):\n'
+              'then make the label width narrower so the end labels stay on the strip.')
+
+def edge_overhang(spacing, label_width, side_margin):
+    """mm by which the first/last label would stick out past the strip end (0 = fits)."""
+    return max(0.0, -(side_margin + (spacing - label_width) / 2))
+
 class AddTemplateDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -984,7 +1003,8 @@ class AddTemplateDialog(QDialog):
         self.w_spin = QDoubleSpinBox(); self.w_spin.setRange(2.0, 50.0); self.w_spin.setValue(8.46)
         self.h_spin = QDoubleSpinBox(); self.h_spin.setRange(2.0, 40.0); self.h_spin.setValue(8.0)
         self.g_spin = QDoubleSpinBox(); self.g_spin.setRange(0.0, 100.0); self.g_spin.setValue(15.0)
-        self.m_spin = QDoubleSpinBox(); self.m_spin.setRange(0.0, 50.0); self.m_spin.setValue(10.0)
+        self.m_spin = QDoubleSpinBox(); self.m_spin.setRange(-50.0, 50.0); self.m_spin.setValue(10.0)
+        self.m_spin.setToolTip(MARGIN_TIP)
 
         self.g_spin.valueChanged.connect(lambda val: self.sketch_widget.set_center_gap(val))
         self.sketch_widget.set_center_gap(self.g_spin.value())
@@ -1039,7 +1059,8 @@ class FineTuneDialog(QDialog):
         self.h_spin = QDoubleSpinBox(); self.h_spin.setRange(2.0, 40.0); self.h_spin.setValue(h_val)
         self.p_spin = QDoubleSpinBox(); self.p_spin.setRange(2.0, 50.0); self.p_spin.setValue(p_val)
         self.g_spin = QDoubleSpinBox(); self.g_spin.setRange(0.0, 100.0); self.g_spin.setValue(g_val)
-        self.m_spin = QDoubleSpinBox(); self.m_spin.setRange(0.0, 50.0); self.m_spin.setValue(m_val)
+        self.m_spin = QDoubleSpinBox(); self.m_spin.setRange(-50.0, 50.0); self.m_spin.setValue(m_val)
+        self.m_spin.setToolTip(MARGIN_TIP)
         self.g_spin.valueChanged.connect(lambda val: self.sketch_widget.set_center_gap(val))
 
         form.addRow('Label Width:', self.w_spin); form.addRow('Label Height:', self.h_spin)
@@ -1066,6 +1087,16 @@ class FineTuneDialog(QDialog):
 
     def get_values(self):
         return self.w_spin.value(), self.h_spin.value(), self.p_spin.value(), self.g_spin.value(), self.m_spin.value()
+
+    def accept(self):
+        w, h, p, g, m = self.get_values()
+        over = edge_overhang(p, w, m)
+        if over > 0.005:
+            QMessageBox.warning(self, 'End labels off the strip',
+                f'With side margin {m:g} mm the first and last labels stick out {over:.2f} mm past the strip ends.\n'
+                f'Make the label width at most {max(2.0, p + 2 * m):.2f} mm, or increase the side margin.')
+            return
+        super().accept()
 
     def changed(self):
         return any(abs(a - b) > 0.0049 for a, b in zip(self.get_values(), self._orig))

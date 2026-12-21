@@ -25,7 +25,7 @@ Built for broadcast work: OB vans, MCRs and studio jackfields.
   calibration line is printed on every page; long panels are split into left/right halves that each fit
   their own cut line.
 - **Templates** — factory templates (TT/Bantam, BNC, Mini-WECO, 12G) plus your own custom panels;
-  **41 models with manufacturer-published dimensions** — Canare patchbays and jack panels, Canford MUSA 3G HD, Bittree TT / Mini-WECo / keystone (see below).
+  **43 models with manufacturer-published dimensions** — Canare patchbays and jack panels, Canford MUSA 3G HD, Bittree TT / Mini-WECo / keystone (see below).
 - **Template library kept next to the program** — your custom templates are found however the app is started
   (double-clicked project, shortcut, other folder); the previous library is kept as `.bak` on every save.
 - **Editing** — per-label text, font, size (auto-fit or points), bold/italic, top colour bar, one- or
@@ -90,9 +90,12 @@ Read from Canford's own DWG designation-strip templates (strip outline, jack-cen
 | Canford B-Gauge jackfield 1U 2x20 mono-pitch (45-4210) | 20 | 2 | 16.68 | – | 432.6 × 5.0 | 138 |
 | Canford Bantam jackfield 1U 2x48 mono-pitch, centre-space (45-4150) | 48 | 2 | 8.7 | +5.09 mm (13.79 c/c) | 432.6 × 8.0 | 176 |
 | Canford 4.1mm connection panel 32-way PA1/114 | 32 | 1 | 12.7 | – | 432.6 × 8.0 | 181 |
+| Canford termination panel 1U 1x12 9-pin D-sub ¹ | 12 | 1 | 37.5 | – | 432.6 × 8.0 | 154 |
 
-Not added yet: D-sub termination panel 1x12 (template 154 — 37.5 mm pitch with the end labels narrower than the pitch)
-and MUSA 2U 3x16 (template 148 — three strips).
+¹ The end jacks sit 10.05 mm from the strip ends — closer than half the 37.5 mm pitch — so the side margin is
+negative (−8.7 mm) and the labels are 20.1 mm wide, keeping the end labels on the strip.
+
+Not added yet: MUSA 2U 3x16 (template 148 — three strips).
 
 Not added on purpose: Canford 1U 2x26 (26 × 16.68 mm = 433.7 mm does not fit its 432 mm strip, so the published
 pitch is ambiguous for that panel), Canford 3U 4x24 (strip count not published), Canare 32MD-ST-4U
@@ -117,8 +120,11 @@ DS800-04 = 9 in, DS430-10 = 16.9 in), which also lists the patchbays each strip 
 | Bittree Mini-WECo 2x32 1.5RU (DS800-10) | 32 | 2 | 13.0517 | 420.624 × 17.27 | MW64H-DS800-10 |
 | Bittree Mini-WECo 2x32 2RU (DS870-10) | 32 | 2 | 13.0517 | 420.624 × 19.05 | MW64T-DS870-10 |
 | Bittree Keystone 1x24 1RU (DS430-10) | 24 | 1 | 17.78 | 429.26 × 9.4 | DSKP124BS-DS430-10 |
+| Bittree XLR bulkhead / PS16DB25QX 1x16 1RU (DS380-10) ² | 16 | 1 | 26.67 | 420.624 × 7.11 | SBC16S-DS380-10 |
 
-Not added yet: Mini-WECo 3x32 2RU (three strips), XLR bulkheads / PS1625QX (edge cells narrower than the pitch),
+² Bittree's end cells are shorter than the 26.67 mm pitch: side margin −3.05 mm, labels 20.5 mm wide.
+
+Not added yet: Mini-WECo 3x32 2RU (three strips),
 488/489 long-frame and GigE panels (irregular grids or Excel character widths), and panels whose template is
 "Coming Soon" or only a DWG drawing.
 
@@ -175,7 +181,7 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 - **معايرة الطابعة:** صفحة مسطرة 200×150 مم، تقيسها وتُدخل القياس، فتُصحَّح كل طباعة لاحقة على نفس الطابعة.
 - **درجة الثقة لكل قالب:** ✅ بيانات المصنّع · 📏 مقاس (مع المصدر) · ⚠️ تقديري · ✏️ معدّل، مع تحذير قبل طباعة أبعاد غير مؤكدة.
 - **طباعة دقيقة:** الخانات تتبع خطوة الجاكات الفعلية والفجوة الوسطى والهوامش، مع خط معايرة 10 سم في كل صفحة.
-- **قوالب موثّقة:** 41 موديلاً بأبعاد منشورة من الشركة المصنّعة (Canare و Canford MUSA و Bittree)، إضافة إلى قوالبك الخاصة.
+- **قوالب موثّقة:** 43 موديلاً بأبعاد منشورة من الشركة المصنّعة (Canare و Canford MUSA و Bittree)، إضافة إلى قوالبك الخاصة.
 - **مكتبة القوالب بجانب البرنامج:** تظهر قوالبك مهما كانت طريقة فتح البرنامج، مع نسخة احتياطية `.bak` عند كل حفظ.
 - **تحرير سهل:** نص وخط ولون ودمج وتقسيم لكل ملصق، حتى 20 لوحة في المشروع الواحد.
 - **Excel:** تصدير واستيراد كامل للبيانات.

@@ -18,7 +18,15 @@
 - **From Canford's DWG templates** (read in AutoCAD: strip outline, jack-centre lines, pitch dimension):
   B-Gauge jackfield 1U 2x20 (45-4210, template 138), Bantam jackfield 1U 2x48 mono-pitch with centre space
   (45-4150, template 176 — 8.7 mm pitch, 13.79 mm across the centre), 4.1mm connection panel 32-way PA1/114
-  (template 181). Printed label centres match the DWG jack centres exactly. **41 manufacturer-verified models.**
+  (template 181). Printed label centres match the DWG jack centres exactly.
+
+## End jacks closer than half a pitch (negative side margin)
+- Side margin may now be negative (−50…50 mm in ⚙ Adjust / Add panel). Used when the end jacks sit closer to the
+  strip ends than half a pitch; the label width is then made narrower so the end labels stay on the strip.
+  ⚙ Adjust refuses values that would push the first/last label past the strip end.
+- New templates using it: **Canford termination panel 1U 1x12 9-pin D-sub** (template 154: 37.5 mm pitch, end
+  jacks 10.05 mm from the ends, labels 20.1 mm) and **Bittree XLR bulkhead / PS16DB25QX 1x16 1RU** (DS380-10:
+  26.67 mm pitch, labels 20.5 mm). **43 manufacturer-verified models.**
 
 ## Licence
 - JackStrip PRO is now open source under the **MIT License** (© 2026 Ebada Mohamed Ahmed) — see `LICENSE`.

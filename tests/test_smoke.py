@@ -153,7 +153,7 @@ def test_point_size_is_physical_on_printer():
 def test_verified_templates_are_consistent():
     for name, t in M.VERIFIED_TEMPLATES.items():
         span = t['ports'] * t['spacing'] + t.get('center_gap', 0.0) + 2 * t['side_margin']
-        assert abs(span - t['total_length']) < 0.01 and t['side_margin'] >= 0, name
+        assert abs(span - t['total_length']) < 0.01 and M.edge_overhang(t['spacing'], t['label_width'], t['side_margin']) == 0, name
         assert t.get('source') and t.get('verified') is True, name
 
 
@@ -259,7 +259,7 @@ def test_library_lives_next_to_program_not_current_folder():
 
 def test_v98_manufacturer_templates():
     canford = {k: v for k, v in M.VERIFIED_TEMPLATES.items() if k.startswith('Canford')}
-    assert len(canford) == 9
+    assert len(canford) == 10
     b = canford['Canford Bantam jackfield 1U 2x48 mono-pitch, centre-space (45-4150)']
     assert (b['spacing'], b['center_gap'], b['side_margin'], b['total_length'], b['label_height']) == (8.7, 5.09, 4.95, 432.59, 8.0)
     t6 = canford['Canford microMUSA 12G UHD 1U 2x24 (48-4501)']
@@ -277,7 +277,7 @@ def test_v98_manufacturer_templates():
 
 def test_v99_bittree_templates():
     bt = {k: v for k, v in M.VERIFIED_TEMPLATES.items() if k.startswith('Bittree')}
-    assert len(bt) == 10
+    assert len(bt) == 11
     t = bt['Bittree 968 / PS96DB25i 2x48 TT 1RU (DS250-10)']
     assert (t['ports'], t['rows'], t['spacing'], t['total_length'], t['label_height']) == (48, 2, 8.5078, 420.624, 5.59)
     t = bt['Bittree Mini-WECo 2x32 2RU (DS870-10)']
@@ -327,6 +327,25 @@ def test_a3_prints_full_19in_strip_rotated():
         assert len(got) == n_strips, paper
         if paper == 'A3':
             assert all(abs(L - 420.624) < 0.05 for L in got)                     # true length, not scaled
+    w.close()
+
+
+def test_negative_margin_end_labels_stay_on_strip():
+    d = M.VERIFIED_TEMPLATES['Canford termination panel 1U 1x12 9-pin D-sub']
+    assert (d['spacing'], d['side_margin'], d['label_width'], d['total_length']) == (37.5, -8.7, 20.1, 432.6)
+    x = M.VERIFIED_TEMPLATES['Bittree XLR bulkhead / PS16DB25QX 1x16 1RU (DS380-10)']
+    assert x['side_margin'] < 0 and '20.5' in x['source'] and 'label_width=pitch' not in x['source']
+    w = _window(); t = w.bays[0]
+    t.cmb_mod.setCurrentText('Canford termination panel 1U 1x12 9-pin D-sub'); APP.processEvents()
+    pr, rects = _print_rects(w, QPageSize(QSizeF(520, 300), QPageSize.Millimeter, 'wide'), QPageLayout.Portrait)
+    mx = pr.logicalDpiX() / 25.4
+    strip = [r for s, r in rects if s == Qt.DashLine][0]
+    cells = sorted([r for s, r in rects if s != Qt.DashLine and abs(r.top() - strip.top()) < 1], key=lambda r: r.left())
+    assert len(cells) == 12
+    assert cells[0].left() >= strip.left() - 0.5 and cells[-1].right() <= strip.right() + 0.5     # on the strip
+    assert abs((cells[0].center().x() - strip.left()) / mx - 10.05) < 0.02                         # = DWG jack centre
+    d2 = M.FineTuneDialog(20.1, 8.0, 37.5, 0.0, -8.7, confidence='manufacturer', source='x')
+    d2.w_spin.setValue(30.0); d2.accept(); assert d2.result() != M.QDialog.Accepted                 # refused: overhang
     w.close()
 
 
