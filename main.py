@@ -323,6 +323,24 @@ CAL_LIMIT = 0.05           # > 5 % is rejected
 def _settings():
     return QSettings(QSettings.IniFormat, QSettings.UserScope, 'Ebada', 'JackStrip')
 
+# 🖨 Paper size for Print / Export PDF (always landscape). Remembered between sessions.
+PAPER_SIZES = {'A4': QPageSize.A4, 'A3': QPageSize.A3}
+
+def get_paper():
+    p = _settings().value('print/paper', 'A4')
+    return p if p in PAPER_SIZES else 'A4'
+
+def set_paper(name):
+    if name in PAPER_SIZES:
+        _settings().setValue('print/paper', name)
+
+def make_print_printer(paper=None):
+    """Printer used by Print / Export PDF: chosen paper size (A4 / A3), landscape."""
+    ptr = QPrinter(QPrinter.HighResolution)
+    ptr.setPageSize(QPageSize(PAPER_SIZES.get(paper or get_paper(), QPageSize.A4)))
+    ptr.setPageOrientation(QPageLayout.Landscape)
+    return ptr
+
 def _cal_key(name):
     return 'calibration/' + hashlib.sha1(name.encode('utf-8')).hexdigest()[:16]
 
@@ -1589,6 +1607,12 @@ class JackStripApp(QMainWindow):
         b_del = btn('🗑  Delete model', self.del_tmpl, 'Delete the current tab\'s custom template from the library', obj='Danger')
         b_prv = btn('🖨  Print / Export PDF', self.prv, 'Print preview, print or save as PDF', obj='Primary', shortcut='Ctrl+P')
         b_cal = btn('📐  Calibrate', self.calibrate, 'Calibrate a printer so prints are exact (per printer)')
+        self.cmb_paper = QComboBox(); self.cmb_paper.addItems(list(PAPER_SIZES)); self.cmb_paper.setCurrentText(get_paper())
+        self.cmb_paper.setMinimumWidth(70)
+        self.cmb_paper.setToolTip('Paper size for Print / Export PDF (landscape).\n'
+                                  'A4: 297 mm wide · A3: 420 mm wide.\n'
+                                  'A strip wider than the printable width is printed in two halves (Left / Right).')
+        self.cmb_paper.currentTextChanged.connect(lambda t: (set_paper(t), self.update_status()))
 
         self.sp_b = QSpinBox(); self.sp_b.setRange(1, MAX_BAYS); self.sp_b.setMinimumWidth(70)
         self.sp_b.setToolTip('Number of patch bays in this project'); self.sp_b.valueChanged.connect(self.upd_bays)
@@ -1598,7 +1622,7 @@ class JackStripApp(QMainWindow):
         fb.addWidget(tool_group('Excel', [b_i, b_e])); fb.addWidget(v_sep())
         fb.addWidget(tool_group('Template library', [b_add, b_del])); fb.addWidget(v_sep())
         fb.addWidget(tool_group('Bays', [self.sp_b]))
-        fb.addStretch(); fb.addWidget(tool_group('Output', [b_cal, b_prv]))
+        fb.addStretch(); fb.addWidget(tool_group('Output', [b_cal, self.cmb_paper, b_prv]))
         ml.addWidget(top)
 
         # ── Body ────────────────────────────────────────────────
@@ -1635,7 +1659,7 @@ class JackStripApp(QMainWindow):
         if not dflt: cal_txt = '🖨 no printer'
         elif any(k in dflt.lower() for k in ('pdf', 'xps', 'onenote', 'fax')): cal_txt = f'🖨 {dflt}: file output, exact 1:1'
         else: cal_txt = f'🖨 {dflt}: ' + ('calibrated ✓' if cal else 'not calibrated (📐 Calibrate)')
-        self.lbl_lib.setText(f'{cal_txt}   ·   Template library: {len(self.library)} models')
+        self.lbl_lib.setText(f'{cal_txt}   ·   Paper {get_paper()} landscape   ·   Template library: {len(self.library)} models')
         self.lbl_lib.setToolTip('Custom templates file: ' + (LIBRARY_PATH_USED or os.path.join(app_dir(), ENCRYPTED_DB_FILE) + ' (not created yet)'))
 
     def closeEvent(self, event: QCloseEvent):
@@ -1871,9 +1895,7 @@ class JackStripApp(QMainWindow):
                 'dimensions in ⚙ Adjust (Data confidence = Measured).\n\nContinue to print preview?',
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
             if r != QMessageBox.Yes: return
-        ptr = QPrinter(QPrinter.HighResolution)
-        ptr.setPageSize(QPageSize(QPageSize.A4))
-        ptr.setPageOrientation(QPageLayout.Landscape)
+        ptr = make_print_printer(self.cmb_paper.currentText())
 
         pd_d = QPrintPreviewDialog(ptr, self)
         pd_d.setWindowFlags(Qt.Window | Qt.WindowMaximizeButtonHint | Qt.WindowCloseButtonHint)

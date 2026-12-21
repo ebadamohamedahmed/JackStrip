@@ -282,6 +282,20 @@ def test_v99_bittree_templates():
         assert 'Bittree designation strip template' in t['source'] and t['rows'] in (1, 2), n
 
 
+def test_paper_size_choice():
+    for name, (w_mm, h_mm) in (('A4', (297, 210)), ('A3', (420, 297))):
+        pr = M.make_print_printer(name)
+        size = pr.pageLayout().fullRect(QPageLayout.Millimeter).size()
+        assert (round(size.width()), round(size.height())) == (w_mm, h_mm), name     # always landscape
+    w = _window()
+    w.cmb_paper.setCurrentText('A3'); APP.processEvents()
+    assert M.get_paper() == 'A3' and 'Paper A3' in w.lbl_lib.text()
+    w2 = _window(); assert w2.cmb_paper.currentText() == 'A3'                        # remembered
+    w2.cmb_paper.setCurrentText('A4'); assert M.get_paper() == 'A4'
+    M.set_paper('Letter'); assert M.get_paper() == 'A4'                              # unknown sizes ignored
+    w.close(); w2.close()
+
+
 if __name__ == '__main__':
     tests = [v for k, v in sorted(globals().items()) if k.startswith('test_') and callable(v)]
     for fn in tests:

@@ -135,6 +135,9 @@ Headless checks for span repair, merge rules, project/Excel loading and printed 
 - Print with **Actual size / 100 %**, never "Fit to page".
 - Calibrate each printer once (**📐 Calibrate**), then check the 100 mm line on the first print.
 - Cut along the dashed outline.
+- Choose the paper next to **Print / Export PDF**: **A4** or **A3** (always landscape; remembered).
+  A3 holds more strips per page and prints strips up to ~400 mm in one piece. Full-width 19" strips (420–444 mm)
+  are longer than A3's printable width, so they are still printed in two halves (Left / Right) on either size.
 
 ## Project layout
 ```
@@ -169,6 +172,7 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 **لبناء ملف EXE:** شغّل `build_exe.bat`، وسيظهر الملف في مجلد `dist`.
 **الترخيص:** MIT — مجاني للاستخدام والتعديل والتوزيع (حتى تجارياً) بشرط إبقاء نص الترخيص واسم صاحب الحقوق. انظر `LICENSE` و `THIRD_PARTY_NOTICES.md`.
 **عند الطباعة:** اختر Actual size / 100% وليس Fit to page، ثم قِس خط المعايرة.
+**حجم الورق:** اختر A4 أو A3 بجانب زر الطباعة (بالعرض دائماً، ويُحفظ الاختيار). A3 يتسع لشرائط أكثر في الصفحة ويطبع الشرائط حتى ~400 مم قطعة واحدة؛ أما شرائط 19 إنش الكاملة (420–444 مم) فأطول من عرض A3 القابل للطباعة فتُطبع على نصفين في الحالتين.
 
 </div>
 

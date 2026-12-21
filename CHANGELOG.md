@@ -1,4 +1,10 @@
-# JackStrip PRO — repository (21-12-2026)
+# JackStrip PRO — next version (unreleased, after V9.9)
+
+## Paper size: A4 or A3
+- New **Paper** selector in the Output toolbar, next to Print / Export PDF: **A4** or **A3**, always landscape.
+- The choice is remembered and shown in the status bar ("Paper A3 landscape").
+- A3: more strips per page; strips up to ~400 mm print in one piece. Full-width 19" strips (420–444 mm) are longer
+  than A3's printable width (~410 mm), so they are still printed in two halves on both sizes.
 
 ## Licence
 - JackStrip PRO is now open source under the **MIT License** (© 2026 Ebada Mohamed Ahmed) — see `LICENSE`.
