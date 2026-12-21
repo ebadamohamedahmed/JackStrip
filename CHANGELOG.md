@@ -1,10 +1,16 @@
-# JackStrip PRO — next version (unreleased, after V9.9)
+# JackStrip PRO — V9.10 (21-12-2026)
 
 ## Paper size: A4 or A3
 - New **Paper** selector in the Output toolbar, next to Print / Export PDF: **A4** or **A3**, always landscape.
-- The choice is remembered and shown in the status bar ("Paper A3 landscape").
-- A3: more strips per page; strips up to ~400 mm print in one piece. Full-width 19" strips (420–444 mm) are longer
-  than A3's printable width (~410 mm), so they are still printed in two halves on both sizes.
+  The choice is remembered and shown in the status bar ("Paper A3 landscape").
+
+## A3: whole 19" strips, printed diagonally
+- On A3, a full-width strip (Bittree 420.6 mm, Canare 420–426.5 mm, Canford 432 / 444 mm) is longer than the
+  printable width (~410 mm). JackStrip now prints it **in one piece, rotated** by the smallest angle that fits
+  (0.5° steps; e.g. 2-row Bittree 1.5RU ≈ 28°, Canford 444 mm ≈ 31°), one bay per page.
+- Exact size is kept: the rotation is applied in millimetres and the printer calibration is applied after it,
+  so length and height stay true in X and Y. The part title shows the angle (e.g. "PB-01 ↗ 28°").
+- Strips that fit straight are printed straight; on A4 wide strips are still printed in two halves.
 
 ## Licence
 - JackStrip PRO is now open source under the **MIT License** (© 2026 Ebada Mohamed Ahmed) — see `LICENSE`.

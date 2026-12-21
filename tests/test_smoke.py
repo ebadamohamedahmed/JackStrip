@@ -296,6 +296,35 @@ def test_paper_size_choice():
     w.close(); w2.close()
 
 
+def test_a3_prints_full_19in_strip_rotated():
+    import math
+    from PySide6.QtCore import QPointF
+    assert M.diagonal_fit(420.624, 2, 17.27, 280, 183) is None                 # A4: does not fit → halves
+    ang, box = M.diagonal_fit(420.624, 2, 17.27, 403, 270)
+    assert 0 < ang <= 40 and box[2] <= 403 and box[3] <= 270
+    w = _window(); t = w.bays[0]
+    t.cmb_mod.setCurrentText('Bittree 968 / 969 / PS96DB25F 2x48 TT 1.5RU (DS800-10)'); APP.processEvents()
+    for paper, n_strips in (('A3', 2), ('A4', 4)):                             # A3: 2 whole strips, A4: 2 x 2 halves
+        pr = M.make_print_printer(paper); pr.setOutputFormat(QPrinter.PdfFormat); pr.setOutputFileName(os.path.abspath('p.pdf'))
+        got, orig = [], QPainter.drawRect
+
+        def rec(self, *a):
+            if a and hasattr(a[0], 'x') and self.device() is pr and self.pen().style() == Qt.DashLine:
+                r, T = a[0], self.transform()
+                p0, p1 = T.map(QPointF(r.left(), r.top())), T.map(QPointF(r.right(), r.top()))
+                got.append(math.hypot(p1.x() - p0.x(), p1.y() - p0.y()) / (pr.logicalDpiX() / 25.4))
+            return orig(self, *a)
+        QPainter.drawRect = rec
+        try:
+            w._overflow_warned = True; w._prv_dlg = None; w.r_pr(pr)
+        finally:
+            QPainter.drawRect = orig
+        assert len(got) == n_strips, paper
+        if paper == 'A3':
+            assert all(abs(L - 420.624) < 0.05 for L in got)                     # true length, not scaled
+    w.close()
+
+
 if __name__ == '__main__':
     tests = [v for k, v in sorted(globals().items()) if k.startswith('test_') and callable(v)]
     for fn in tests:

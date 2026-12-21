@@ -1,3 +1,4 @@
+import math
 import sys
 import os
 import json
@@ -16,7 +17,7 @@ ENCRYPTED_DB_FILE = 'patch_templates_library.enc'
 DB_KEY = bytes.fromhex('70eb2084643cb1c291d35021ba5e3d6e5e484b740d6c1982f606c34743c1a038')   # template-library key (fixed: existing libraries must keep opening)
 
 APP_NAME = 'JackStrip PRO'
-APP_VERSION = 'V9.9'
+APP_VERSION = 'V9.10'
 UI_FONT = 'Segoe UI'      # resolved to the best installed UI font in apply_theme()
 
 # 🎨 JackStrip identity — Ink/Slate surfaces, Signal Cyan accent, Tally Amber selection (see branding/BRAND.md)
@@ -340,6 +341,22 @@ def make_print_printer(paper=None):
     ptr.setPageSize(QPageSize(PAPER_SIZES.get(paper or get_paper(), QPageSize.A4)))
     ptr.setPageOrientation(QPageLayout.Landscape)
     return ptr
+
+def diagonal_fit(strip_mm, rows, label_h, avail_w, avail_h, max_angle=40.0):
+    """Smallest rotation (degrees, 0.5° steps) at which a whole printed part fits the page, or None.
+    The part is the strip(s) with title and jack guides, in mm: x 0…strip_mm, y −4…5+rows·(label_h+15)−8.
+    Returns (angle, (min_x, min_y, width, height)) of the rotated part's bounding box in mm."""
+    y0, y1 = -4.0, 5.0 + rows * (label_h + 15.0) - 8.0
+    a = 0.5
+    while a <= max_angle:
+        t = math.radians(a); ca, sa = math.cos(t), math.sin(t)
+        pts = [(x * ca + y * sa, -x * sa + y * ca) for x in (0.0, strip_mm) for y in (y0, y1)]
+        xs = [q[0] for q in pts]; ys = [q[1] for q in pts]
+        w, h = max(xs) - min(xs), max(ys) - min(ys)
+        if w <= avail_w and h <= avail_h:
+            return a, (min(xs), min(ys), w, h)
+        a += 0.5
+    return None
 
 def _cal_key(name):
     return 'calibration/' + hashlib.sha1(name.encode('utf-8')).hexdigest()[:16]
@@ -1611,7 +1628,8 @@ class JackStripApp(QMainWindow):
         self.cmb_paper.setMinimumWidth(70)
         self.cmb_paper.setToolTip('Paper size for Print / Export PDF (landscape).\n'
                                   'A4: 297 mm wide · A3: 420 mm wide.\n'
-                                  'A strip wider than the printable width is printed in two halves (Left / Right).')
+                                  'A3: full-width 19" strips are printed whole, rotated diagonally (true size).\n'
+                                  'A4: strips wider than the page are printed in two halves (Left / Right).')
         self.cmb_paper.currentTextChanged.connect(lambda t: (set_paper(t), self.update_status()))
 
         self.sp_b = QSpinBox(); self.sp_b.setRange(1, MAX_BAYS); self.sp_b.setMinimumWidth(70)
@@ -1930,7 +1948,7 @@ class JackStripApp(QMainWindow):
         ptr_p.drawText(int(125*mx), int(yc + 3*my), cal_status)
         yc += 15 * my
 
-        def make_font(fam, sz, bold, italic, text, rect, max_mm, tag):
+        def make_font(fam, sz, bold, italic, text, rect, max_mm, tag, my=my):
             f = QFont(fam); f.setBold(bold); f.setItalic(italic)
             if sz > 0:
                 f.setPixelSize(max(1, round(float(sz) / 72.0 * 25.4 * my)))   # true points, incl. printer calibration
@@ -1957,7 +1975,7 @@ class JackStripApp(QMainWindow):
 
             ptr_p.save()
 
-            if wm > pw_mm - 10:
+            if wm > pw_mm - 10 and not diagonal_fit(wm, c.rows_count, lh, pw_mm - 10, ph / my - 20):
                 pts = [(0, mid, "(Left)"), (mid, n, "(Right)")]
             else:
                 pts = [(0, n, "")]
@@ -1966,7 +1984,8 @@ class JackStripApp(QMainWindow):
             part_h = (5 + c.rows_count * (lh + 15) + 10) * my
             dy = yc
 
-            for ps, pe, pti in pts:
+            def draw_part(ps, pe, pti, sx, dy, mx, my):
+                """Draw one printed part (title, strip rows, jack guides) with its top-left at (sx, dy) pixels."""
                 whole = (ps == 0 and pe == n)
                 use_gap = c.center_gap > 0 and whole     # 🛡️ gap only exists inside a full-width strip
 
@@ -1976,11 +1995,7 @@ class JackStripApp(QMainWindow):
                     return x
 
                 sw = ((pe - ps) * c.spacing + (c.center_gap if use_gap else 0) + 2 * c.side_margin) * mx
-                sx = max((pw - sw) / 2, 5 * mx)
 
-                if dy + part_h > ph:
-                    ptr.newPage()
-                    dy = 10 * my
 
                 ptr_p.setPen(QPen(QColor('#000000'), 1))
                 f_tit = QFont(UI_FONT); f_tit.setPixelSize(int(3*my)); f_tit.setBold(True); ptr_p.setFont(f_tit)
@@ -2041,13 +2056,36 @@ class JackStripApp(QMainWindow):
                                 max_mm = 2.5
 
                             if dt:   # a merge continued into the right half repeats its text there
-                                ptr_p.setFont(make_font(fn[h], sz[h], bd[h], it[h], dt, tr, max_mm, tag))
+                                ptr_p.setFont(make_font(fn[h], sz[h], bd[h], it[h], dt, tr, max_mm, tag, my))
                                 ptr_p.setPen(QPen(QColor('#000000'), 1))
                                 ptr_p.setClipRect(tr); ptr_p.drawText(tr, Qt.AlignCenter, dt); ptr_p.setClipping(False)
                             i = last + 1
 
                     dy += (lh * my) + (15 * my)
-                dy += 10 * my
+
+            m0 = ptr.logicalDpiX() / 25.4                       # uncalibrated px/mm (calibration goes in the transform)
+            for ps, pe, pti in pts:
+                use_gap = c.center_gap > 0 and ps == 0 and pe == n
+                sw_mm = (pe - ps) * c.spacing + (c.center_gap if use_gap else 0) + 2 * c.side_margin
+                rot = diagonal_fit(sw_mm, c.rows_count, lh, pw_mm - 10, ph / my - 20) if len(pts) == 1 and sw_mm > pw_mm - 10 else None
+                if rot:                                         # 📐 whole strip, rotated to fit the page diagonally
+                    ang, (bx0, by0, bw, bh) = rot
+                    if dy + bh * my > ph:
+                        ptr.newPage(); dy = 10 * my
+                    ptr_p.save()
+                    ptr_p.translate((pw - bw * mx) / 2 - bx0 * mx, dy - by0 * my)
+                    ptr_p.scale(mx / m0, my / m0)               # exact mm in X and Y, incl. printer calibration
+                    ptr_p.rotate(-ang)
+                    draw_part(ps, pe, f'↗ {ang:g}°', 0.0, 0.0, m0, m0)
+                    ptr_p.restore()
+                    dy += (bh + 8) * my
+                else:
+                    sx = max((pw - sw_mm * mx) / 2, 5 * mx)
+                    if dy + part_h > ph:
+                        ptr.newPage()
+                        dy = 10 * my
+                    draw_part(ps, pe, pti, sx, dy, mx, my)
+                    dy += part_h
             ptr_p.restore()
             yc = dy
 
