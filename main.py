@@ -663,6 +663,9 @@ VERIFIED_TEMPLATES.update({
     'Canford MUSA 3G HD 1U 2x32 / microMUSA (48-4381/4383)': _canford(32, 13.8, 444.0, 5.0, '48-4381', 142),
     'Canford MUSA 3G HD 2U 2x20 (48-4344/4345)':          _canford(20, 16.68, 432.0, 7.5, '48-4344', 150),
     'Canford MUSA 3G HD 2U 2x24 (48-4348/4349)':          _canford(24, 16.68, 432.0, 7.5, '48-4348', 152),
+    # added 21-12-2026: pitch from template 179 link text ("24 way/row microMusa 18.4mm pitch"); strips from the
+    # product page ("two 5mm, 444mm length, snap-on designation strips (type 1)").
+    'Canford microMUSA 12G UHD 1U 2x24 (48-4501)':         _canford(24, 18.4, 444.0, 5.0, '48-4501', 179),
 })
 
 # ✅ BITTREE patchbays (added V9.9, 21-12-2026)

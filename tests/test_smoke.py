@@ -259,7 +259,10 @@ def test_library_lives_next_to_program_not_current_folder():
 
 def test_v98_manufacturer_templates():
     canford = {k: v for k, v in M.VERIFIED_TEMPLATES.items() if k.startswith('Canford')}
-    assert len(canford) == 5
+    assert len(canford) == 6
+    t6 = canford['Canford microMUSA 12G UHD 1U 2x24 (48-4501)']
+    assert (t6['ports'], t6['rows'], t6['spacing'], t6['total_length'], t6['label_height'], t6['side_margin']) == \
+        (24, 2, 18.4, 444.0, 5.0, 1.2)
     t = canford['Canford MUSA 3G HD 1U 2x32 / microMUSA (48-4381/4383)']
     assert (t['ports'], t['rows'], t['spacing'], t['total_length'], t['label_height'], t['side_margin']) == \
         (32, 2, 13.8, 444.0, 5.0, 1.2)

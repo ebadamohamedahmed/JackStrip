@@ -25,7 +25,7 @@ Built for broadcast work: OB vans, MCRs and studio jackfields.
   calibration line is printed on every page; long panels are split into left/right halves that each fit
   their own cut line.
 - **Templates** — factory templates (TT/Bantam, BNC, Mini-WECO, 12G) plus your own custom panels;
-  **37 models with manufacturer-published dimensions** — Canare patchbays and jack panels, Canford MUSA 3G HD, Bittree TT / Mini-WECo / keystone (see below).
+  **38 models with manufacturer-published dimensions** — Canare patchbays and jack panels, Canford MUSA 3G HD, Bittree TT / Mini-WECo / keystone (see below).
 - **Template library kept next to the program** — your custom templates are found however the app is started
   (double-clicked project, shortcut, other folder); the previous library is kept as `.bak` on every save.
 - **Editing** — per-label text, font, size (auto-fit or points), bold/italic, top colour bar, one- or
@@ -81,6 +81,7 @@ strip paper from Canford *Designation strips – Snap-on* (1U: 5.0 mm high, 432 
 | Canford MUSA 3G HD 1U 2x32 / microMUSA (48-4381/4383) | 32 | 13.8 | 444 × 5.0 | 142 |
 | Canford MUSA 3G HD 2U 2x20 (48-4344/4345) | 20 | 16.68 | 432 × 7.5 | 150 |
 | Canford MUSA 3G HD 2U 2x24 (48-4348/4349) | 24 | 16.68 | 432 × 7.5 | 152 |
+| Canford microMUSA 12G UHD 1U 2x24 (48-4501) | 24 | 18.4 | 444 × 5.0 | 179 |
 
 Not added on purpose: Canford 1U 2x26 (26 × 16.68 mm = 433.7 mm does not fit its 432 mm strip, so the published
 pitch is ambiguous for that panel), Canford 3U 4x24 (strip count not published), Canare 32MD-ST-4U
@@ -163,7 +164,7 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 - **معايرة الطابعة:** صفحة مسطرة 200×150 مم، تقيسها وتُدخل القياس، فتُصحَّح كل طباعة لاحقة على نفس الطابعة.
 - **درجة الثقة لكل قالب:** ✅ بيانات المصنّع · 📏 مقاس (مع المصدر) · ⚠️ تقديري · ✏️ معدّل، مع تحذير قبل طباعة أبعاد غير مؤكدة.
 - **طباعة دقيقة:** الخانات تتبع خطوة الجاكات الفعلية والفجوة الوسطى والهوامش، مع خط معايرة 10 سم في كل صفحة.
-- **قوالب موثّقة:** 37 موديلاً بأبعاد منشورة من الشركة المصنّعة (Canare و Canford MUSA و Bittree)، إضافة إلى قوالبك الخاصة.
+- **قوالب موثّقة:** 38 موديلاً بأبعاد منشورة من الشركة المصنّعة (Canare و Canford MUSA و Bittree)، إضافة إلى قوالبك الخاصة.
 - **مكتبة القوالب بجانب البرنامج:** تظهر قوالبك مهما كانت طريقة فتح البرنامج، مع نسخة احتياطية `.bak` عند كل حفظ.
 - **تحرير سهل:** نص وخط ولون ودمج وتقسيم لكل ملصق، حتى 20 لوحة في المشروع الواحد.
 - **Excel:** تصدير واستيراد كامل للبيانات.

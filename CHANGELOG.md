@@ -12,6 +12,10 @@
   so length and height stay true in X and Y. The part title shows the angle (e.g. "PB-01 ↗ 28°").
 - Strips that fit straight are printed straight; on A4 wide strips are still printed in two halves.
 
+## Templates
+- **Canford microMUSA 12G UHD 1U 2x24 (48-4501)** — pitch 18.4 mm from Canford designation strip template 179,
+  two 444 × 5 mm type 1 strips from the product page. 38 manufacturer-verified models.
+
 ## Licence
 - JackStrip PRO is now open source under the **MIT License** (© 2026 Ebada Mohamed Ahmed) — see `LICENSE`.
 - `THIRD_PARTY_NOTICES.md` lists the libraries bundled in the EXE and their licences (PySide6 / Qt: LGPL-3.0).
