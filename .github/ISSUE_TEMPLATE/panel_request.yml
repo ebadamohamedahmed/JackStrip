@@ -1,0 +1,49 @@
+name: Request a panel / طلب لوحة
+description: Ask for a patchbay model that is not in JackStrip yet, or send its measured dimensions.
+title: "[Panel] "
+labels: ["panel request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you! A panel can be added when its dimensions are known. Fill in what you have — a datasheet link alone is enough.
+        Please do not post photos that show channel names, client names or other private information. Issues are public.
+
+        شكرًا لك! املأ ما لديك من معلومات، ويكفي رابط ملف المصنّع. لا ترفق صورًا تُظهر أسماء القنوات أو العملاء، فالطلبات علنية.
+  - type: input
+    id: model
+    attributes:
+      label: Manufacturer and model / الشركة والموديل
+      placeholder: "e.g. Switchcraft …"
+    validations:
+      required: true
+  - type: input
+    id: layout
+    attributes:
+      label: Rows × jacks per row / الصفوف × الجاكات في الصف
+      placeholder: "e.g. 2 × 48"
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Datasheet or drawing link / رابط ملف المصنّع
+      placeholder: "https://…"
+  - type: textarea
+    id: dims
+    attributes:
+      label: Measured dimensions in mm / الأبعاد المقاسة بالمليمتر
+      description: Measure with a caliper if you can. Leave a line empty if you do not know it.
+      value: |
+        Strip length:
+        Strip height:
+        Centre of first jack to centre of last jack:
+        Centre to centre of two neighbouring jacks:
+        Extra space in the middle or between groups:
+        Left strip end to centre of first jack:
+        Centre of last jack to right strip end:
+        Measured with (caliper / ruler), date:
+  - type: textarea
+    id: notes
+    attributes:
+      label: Photo or notes / صورة أو ملاحظات

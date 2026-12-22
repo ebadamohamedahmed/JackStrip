@@ -1,0 +1,33 @@
+name: Report a problem / الإبلاغ عن مشكلة
+description: Something does not work, or a printed strip does not line up.
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: JackStrip version / الإصدار
+      placeholder: "V9.11"
+    validations:
+      required: true
+  - type: input
+    id: panel
+    attributes:
+      label: Panel model / موديل اللوحة
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect? / ماذا حدث؟ وماذا توقعت؟
+      description: Issues are public. Remove channel names, client names and other private information first.
+    validations:
+      required: true
+  - type: textarea
+    id: print
+    attributes:
+      label: Printing problem? / مشكلة في الطباعة؟
+      description: Leave as it is if the problem is not about printing.
+      value: |
+        Printer:
+        Paper (A4 / A3):
+        Printed at Actual size / 100 % (yes / no):
+        Measured length of the 100 mm check line:
+        Printer calibrated in JackStrip (yes / no):

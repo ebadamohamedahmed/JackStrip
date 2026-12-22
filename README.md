@@ -5,16 +5,38 @@
 <p align="center"><b>Design and print patchbay designation strips that line up with the jacks — at true size.</b><br>
 PRO · V9.11 · Ebada Broadcast Edition · Windows</p>
 
+<p align="center">
+  <a href="https://github.com/ebadamohamedahmed/JackStrip/releases/latest"><b>⬇ Download for Windows</b></a> ·
+  <a href="https://github.com/ebadamohamedahmed/JackStrip/issues/new?template=panel_request.yml">Request a panel</a> ·
+  <a href="https://github.com/ebadamohamedahmed/JackStrip/issues/new?template=bug_report.yml">Report a problem</a> ·
+  <a href="#بالعربية">العربية</a>
+</p>
+
 ---
 
 ![JackStrip main window](docs/screenshots/main_window.png)
 
 ## What it does
 JackStrip lays out the label strips of audio and video patchbays jack-by-jack, lets you type, merge,
-colour-group and style each label, and prints them on A4 at **100 % actual size** with cut lines,
+colour-group and style each label, and prints them on A4 or A3 at **100 % actual size** with cut lines,
 so the strip drops straight into the panel's designation window.
 
 Built for broadcast work: OB vans, MCRs and studio jackfields.
+
+## Download and first strip
+1. Get `JackStrip_V….exe` from the [latest release](https://github.com/ebadamohamedahmed/JackStrip/releases/latest). It is one file: no installer, no Python.
+2. Choose your panel under **Panel model** and type the names on the labels.
+3. Run **📐 Calibrate** once for your printer.
+4. Print **one test strip** at **Actual size / 100 %**, check the 100 mm line and hold the strip against the panel.
+   Print the rest when it lines up.
+
+**Windows may show "Windows protected your PC".** The EXE is not code-signed, so SmartScreen does not know its publisher.
+Download it only from the releases page above and compare its SHA-256 with the `.sha256` file next to it:
+```powershell
+Get-FileHash .\JackStrip_V9.11.exe
+```
+If the two values are the same, choose **More info → Run anyway**. If they differ, delete the file. You can also
+[run it from source](#run-from-source).
 
 ## Features
 - **Printer calibration** — print a 200 × 150 mm ruler page, enter what you measure, and every later print on that
@@ -41,7 +63,7 @@ Built for broadcast work: OB vans, MCRs and studio jackfields.
 | ![Splash](docs/screenshots/splash.png) | ![Print preview](docs/screenshots/print_preview.png) | ![Calibration](docs/screenshots/calibration.png) |
 
 ## Manufacturer-verified templates
-Only dimensions the manufacturer itself publishes are used. Hover a model in the app to see its exact source.
+Only dimensions from the manufacturer's own documents, templates or software are used. Hover a model in the app to see its exact source.
 
 ### Canare
 Values printed by the manufacturer in **Canare Catalog 27E – Panels and Patchbays**, 75 Ω video patchbay table
@@ -153,6 +175,10 @@ between groups is printed as it is on the panel:
 
 ³ The end jacks sit closer to the strip ends than half a label, so the first and last labels are cut at the strip end.
 
+## Your panel is not listed?
+[Request it](https://github.com/ebadamohamedahmed/JackStrip/issues/new?template=panel_request.yml) with a datasheet link or caliper measurements, or add it yourself with
+**➕ Add panel**. Measured panels are marked 📏 with who measured them and how; ✅ is only for manufacturer data.
+
 ## Run from source
 ```bat
 pip install -r requirements.txt
@@ -202,6 +228,17 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 **JackStrip** برنامج لتصميم وطباعة شرائط التسمية (Designation Strips) للوحات الـ Patchbay في الصوت والفيديو،
 بحيث تنطبق كل خانة على الجاك الخاص بها تماماً عند الطباعة بالمقاس الحقيقي 100%.
 صُمّم لبيئة البث: عربات النقل الخارجي (OB)، وغرف التحكم الرئيسية (MCR)، والاستوديوهات.
+
+**للبدء:**
+1. نزّل ملف EXE من [صفحة آخر إصدار](https://github.com/ebadamohamedahmed/JackStrip/releases/latest). هو ملف واحد لا يحتاج إلى تثبيت.
+2. اختر لوحتك من **Panel model** واكتب الأسماء على الملصقات.
+3. عاير طابعتك مرة واحدة من **📐 Calibrate**.
+4. اطبع **شريطًا تجريبيًا واحدًا** بالحجم الفعلي 100%، وقِس خط الـ100 مم، ثم قارن الشريط باللوحة قبل طباعة الباقي.
+
+**تحذير Windows:** ملف EXE غير موقّع رقميًا، لذلك قد تظهر رسالة "Windows protected your PC". نزّله من صفحة الإصدارات فقط، وقارن
+ناتج `Get-FileHash` بملف `.sha256` المرفق. إذا تطابقا فاختر More info ثم Run anyway، وإذا اختلفا فاحذف الملف.
+
+**لوحتك غير موجودة؟** [اطلبها من هنا](https://github.com/ebadamohamedahmed/JackStrip/issues/new?template=panel_request.yml) مع رابط ملف المصنّع أو قياساتك.
 
 - **معايرة الطابعة:** صفحة مسطرة 200×150 مم، تقيسها وتُدخل القياس، فتُصحَّح كل طباعة لاحقة على نفس الطابعة.
 - **درجة الثقة لكل قالب:** ✅ بيانات المصنّع · 📏 مقاس (مع المصدر) · ⚠️ تقديري · ✏️ معدّل، مع تحذير قبل طباعة أبعاد غير مؤكدة.
