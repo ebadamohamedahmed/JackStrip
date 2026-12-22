@@ -287,6 +287,16 @@ def test_v99_bittree_templates():
         assert 'Bittree designation strip template' in t['source'] and t['rows'] in (1, 2, 3), n
 
 
+def test_v911_neutrik_templates():
+    nt = {k: v for k, v in M.VERIFIED_TEMPLATES.items() if k.startswith('Neutrik')}
+    assert len(nt) == 3 and len(M.VERIFIED_TEMPLATES) == 48
+    # first / last jack centre measured from the strip ends, as stored in Neutrik's .ppd files
+    for n, first in (('Neutrik / Rean LA48-70 2x24', 17.3), ('Neutrik / Rean RPM48 2x24', 15.0), ('Neutrik NPPA-TT-32 2x16', 19.5)):
+        t = nt[n]
+        assert abs(t['side_margin'] + t['spacing'] / 2 - first) < 0.001 and t['rows'] == 2, n
+        assert 'Neutrik Patchlabel 1.0' in t['source'] and M.template_confidence(t) == 'manufacturer', n
+
+
 def test_paper_size_choice():
     for name, (w_mm, h_mm) in (('A4', (297, 210)), ('A3', (420, 297))):
         pr = M.make_print_printer(name)

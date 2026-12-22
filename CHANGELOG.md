@@ -1,3 +1,14 @@
+# JackStrip PRO — V9.11 (22-12-2026)
+
+## Template library — Neutrik / Rean added (45 → 48 manufacturer models)
+- **Neutrik / Rean LA48-70 2x24** (17.8 mm pitch, 444 × 7.6 mm strip), **Neutrik / Rean RPM48 2x24** (18.0 mm, 444 × 4.3 mm)
+  and **Neutrik NPPA-TT-32 2x16** (27.0 mm, 444 × 9.1 mm).
+- Source: the panel definition files of Neutrik's own **Patchlabel 1.0** program (1999–2000). The format is undocumented
+  (field meanings inferred) and the data is old — compare a printed strip with your panel first.
+- Not added: XPM96, NPP-TB, NPP-TT, MA96 (pitch not constant), NPPA-TT, NYS-SPP (jacks not centred on the strip).
+
+---
+
 # JackStrip PRO — V9.10 (21-12-2026)
 
 ## Paper size: A4 or A3

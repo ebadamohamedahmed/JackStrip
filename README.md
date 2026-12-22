@@ -3,7 +3,7 @@
 </p>
 
 <p align="center"><b>Design and print patchbay designation strips that line up with the jacks — at true size.</b><br>
-PRO · V9.10 · Ebada Broadcast Edition · Windows</p>
+PRO · V9.11 · Ebada Broadcast Edition · Windows</p>
 
 ---
 
@@ -25,7 +25,7 @@ Built for broadcast work: OB vans, MCRs and studio jackfields.
   calibration line is printed on every page; long panels are split into left/right halves that each fit
   their own cut line.
 - **Templates** — factory templates (TT/Bantam, BNC, Mini-WECO, 12G) plus your own custom panels;
-  **45 models with manufacturer-published dimensions** — Canare patchbays and jack panels, Canford MUSA 3G HD, Bittree TT / Mini-WECo / keystone (see below).
+  **48 models with manufacturer dimensions** — Canare patchbays and jack panels, Canford MUSA 3G HD, Bittree TT / Mini-WECo / keystone, Neutrik / Rean (see below).
 - **Template library kept next to the program** — your custom templates are found however the app is started
   (double-clicked project, shortcut, other folder); the previous library is kept as `.bak` on every save.
 - **Editing** — per-label text, font, size (auto-fit or points), bold/italic, top colour bar, one- or
@@ -99,7 +99,7 @@ negative (−8.7 mm) and the labels are 20.1 mm wide, keeping the end labels on 
 
 Not added on purpose: Canford 1U 2x26 (26 × 16.68 mm = 433.7 mm does not fit its 432 mm strip, so the published
 pitch is ambiguous for that panel), Canford 3U 4x24 (strip count not published), Canare 32MD-ST-4U
-(32 × 13.5 mm exceeds its 431.8 mm strip). Neutrik NPPA, Switchcraft and ADC do not publish
+(32 × 13.5 mm exceeds its 431.8 mm strip). Switchcraft and ADC do not publish
 designation-strip dimensions in text form, so they are not included yet — measure yours and save it as 📏 Measured.
 
 ### Bittree
@@ -128,6 +128,19 @@ DS800-04 = 9 in, DS430-10 = 16.9 in), which also lists the patchbays each strip 
 Not added yet: 488/489 long-frame and GigE panels (irregular grids or Excel character widths), and panels whose template is
 "Coming Soon" or only a DWG drawing.
 
+### Neutrik / Rean
+Read from the panel definition files (`.ppd`) shipped with Neutrik's own label program **Patchlabel 1.0** (files dated
+1999–2000): jack positions, strip length and strip height in mm. The file format is undocumented, so the field meanings are
+inferred. The data is old — compare a printed strip with your panel before labelling.
+
+| Model in JackStrip | Jacks/row | Rows | Pitch (mm) | Strip (mm) | Neutrik file |
+|---|---|---|---|---|---|
+| Neutrik / Rean LA48-70 2x24 | 24 | 2 | 17.8 | 444 × 7.6 | LA48-70 Re'an.ppd |
+| Neutrik / Rean RPM48 2x24 | 24 | 2 | 18.0 | 444 × 4.3 | RPM48 Re'an.ppd |
+| Neutrik NPPA-TT-32 2x16 | 16 | 2 | 27.0 | 444 × 9.1 | NPPA-TT-32.ppd |
+
+Not added yet: XPM96, NPP-TB, NPP-TT, MA96 (jack pitch not constant), NPPA-TT and NYS-SPP (jacks not centred on the strip).
+
 ## Run from source
 ```bat
 pip install -r requirements.txt
@@ -139,7 +152,7 @@ or double-click `run_from_source.bat`.
 ```bat
 build_exe.bat
 ```
-Produces `dist\JackStrip_V9.10.exe` (PyInstaller, single file, icon and splash from `assets/`).
+Produces `dist\JackStrip_V9.11.exe` (PyInstaller, single file, icon and splash from `assets/`).
 If the bootloader splash can't be built on your Python, the script rebuilds without it automatically.
 
 ## Tests
@@ -181,7 +194,7 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 - **معايرة الطابعة:** صفحة مسطرة 200×150 مم، تقيسها وتُدخل القياس، فتُصحَّح كل طباعة لاحقة على نفس الطابعة.
 - **درجة الثقة لكل قالب:** ✅ بيانات المصنّع · 📏 مقاس (مع المصدر) · ⚠️ تقديري · ✏️ معدّل، مع تحذير قبل طباعة أبعاد غير مؤكدة.
 - **طباعة دقيقة:** الخانات تتبع خطوة الجاكات الفعلية والفجوة الوسطى والهوامش، مع خط معايرة 10 سم في كل صفحة.
-- **قوالب موثّقة:** 45 موديلاً بأبعاد منشورة من الشركة المصنّعة (Canare و Canford MUSA و Bittree)، إضافة إلى قوالبك الخاصة.
+- **قوالب موثّقة:** 48 موديلاً بأبعاد من الشركة المصنّعة (Canare و Canford MUSA و Bittree و Neutrik / Rean)، إضافة إلى قوالبك الخاصة.
 - **مكتبة القوالب بجانب البرنامج:** تظهر قوالبك مهما كانت طريقة فتح البرنامج، مع نسخة احتياطية `.bak` عند كل حفظ.
 - **تحرير سهل:** نص وخط ولون ودمج وتقسيم لكل ملصق، حتى 20 لوحة في المشروع الواحد.
 - **Excel:** تصدير واستيراد كامل للبيانات.

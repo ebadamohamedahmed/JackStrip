@@ -17,7 +17,7 @@ ENCRYPTED_DB_FILE = 'patch_templates_library.enc'
 DB_KEY = bytes.fromhex('70eb2084643cb1c291d35021ba5e3d6e5e484b740d6c1982f606c34743c1a038')   # template-library key (fixed: existing libraries must keep opening)
 
 APP_NAME = 'JackStrip PRO'
-APP_VERSION = 'V9.10'
+APP_VERSION = 'V9.11'
 UI_FONT = 'Segoe UI'      # resolved to the best installed UI font in apply_theme()
 
 # 🎨 JackStrip identity — Ink/Slate surfaces, Signal Cyan accent, Tally Amber selection (see branding/BRAND.md)
@@ -757,6 +757,28 @@ VERIFIED_TEMPLATES.update({
 _x = VERIFIED_TEMPLATES['Bittree XLR bulkhead / PS16DB25QX 1x16 1RU (DS380-10)']
 _x['source'] = _x['source'].replace('label_width=pitch', 'label_width=20.5 mm (< 2 x first jack centre 10.29 mm, so the end '
                                     'labels stay on the strip)')
+# ✅ NEUTRIK / REAN patchbays (added V9.11, 22-12-2026)
+# Source: panel definition files (*.ppd) shipped with Neutrik's own label program "Patchlabel 1.0" (neutrik.com, files
+#         dated 1999-2000). Binary, little-endian doubles in mm: 0, 0, panel height, panel width, (jack radius?), strip left,
+#         strip length, strip height; int32 n + n jack X; int32 + jack-row Y; int32 + strip Y. There is no format document:
+#         the field names are inferred from the values, which are consistent across all 10 files.
+# Read from the file : ports, rows (2 strip Y values), spacing (every jack gap identical), total_length, label_height.
+# Derived, not in the file: label_width = pitch; side_margin = (strip - N x pitch) / 2 (= first jack centre - pitch / 2).
+# Not added: XPM96, NPP-TB (0.36 / 0.40 mm off a constant pitch), NPP-TT, MA96 (irregular), NPPA-TT, NYS-SPP (jacks not
+#         centred on the strip). They need per-jack positions or separate left / right margins.
+def _neutrik(ch, pitch, strip_w, strip_h, ppd):
+    return {'ports': ch, 'rows': 2, 'category': 'Audio', 'label_width': pitch, 'label_height': strip_h, 'spacing': pitch,
+            'total_length': strip_w, 'center_gap': 0.0, 'side_margin': round((strip_w - ch * pitch) / 2, 4),
+            'source': (f'Neutrik Patchlabel 1.0 (1999-2000), panel definition file "{ppd}": {ch} jacks per row, pitch {pitch:g} mm, '
+                       f'strip {strip_w:g} x {strip_h:g} mm. Old data - check against your panel. '
+                       f'label_width=pitch and side_margin=(strip-N*pitch)/2 are derived.'),
+            'verified': True}
+
+VERIFIED_TEMPLATES.update({
+    'Neutrik / Rean LA48-70 2x24':  _neutrik(24, 17.8, 444.0, 7.6, "LA48-70 Re'an.ppd"),
+    'Neutrik / Rean RPM48 2x24':    _neutrik(24, 18.0, 444.0, 4.3, "RPM48 Re'an.ppd"),
+    'Neutrik NPPA-TT-32 2x16':      _neutrik(16, 27.0, 444.0, 9.1, 'NPPA-TT-32.ppd'),
+})
 # 📏 Original factory templates: the author states these are real-world dimensions, not estimates.
 _ORIGINAL_SRC = 'Original JackStrip factory template — real-world dimensions per author (not manufacturer-published).'
 for _n, _t in DEFAULT_TEMPLATES.items():
