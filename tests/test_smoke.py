@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+os.environ.pop('JACKSTRIP_LOCAL', None)          # tests check the GitHub edition
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.chdir(tempfile.mkdtemp())          # keep any template-library file out of the repo
@@ -41,8 +42,13 @@ def _window():
     return w
 
 
+BANTAM = {'ports': 48, 'rows': 2, 'category': 'Audio', 'label_width': 7.5, 'label_height': 8.0, 'spacing': 7.94,
+          'total_length': 415.0, 'center_gap': 12.7, 'side_margin': 10.6, 'confidence': 'measured', 'source': 'test panel'}
+
+
 def _bantam(w):
-    t = w.bays[0]; t.cmb_mod.setCurrentText('Ebada Bantam 48 TT 2x48'); APP.processEvents()
+    t = w.bays[0]; w.library['Ebada Bantam 48 TT 2x48'] = dict(BANTAM); t.combo_refresh()
+    t.cmb_mod.setCurrentText('AVP Bantam 2x48 2RU (AP/TP-B248E2)'); t.cmb_mod.setCurrentText('Ebada Bantam 48 TT 2x48'); APP.processEvents()
     t.canvas.repaint()
     return t, t.canvas
 
@@ -198,7 +204,7 @@ def test_calibration_is_applied_to_print_geometry():
 
 def test_confidence_levels():
     assert M.template_confidence(M.VERIFIED_TEMPLATES['Canare 24DV 1RU - 24ch WECO']) == 'manufacturer'
-    assert M.template_confidence(M.DEFAULT_TEMPLATES['Ebada Bantam 48 TT 2x48']) == 'measured'
+    assert M.template_confidence(M.DEFAULT_TEMPLATES['Neutrik NYS-SPP-L1 2x24']) == 'measured'
     assert M.template_confidence({'ports': 8}) == 'estimated'          # unknown provenance
     w = _window(); t = w.bays[0]
     t.cmb_mod.setCurrentText('Canare 24DV 1RU - 24ch WECO'); APP.processEvents()
@@ -482,6 +488,33 @@ def test_three_strip_panels():
     assert c.rows_count == 3 and c.C_l1_txt[0] == 'VTR-01' and c.C_l1_sp[0] == 2 and c.C_l1_txt[4] == 'CAM 5 MON'
     m = M.VERIFIED_TEMPLATES['Canford MUSA 3G HD 2U 3x16, two-way / monitoring (48-4370)']
     assert (m['rows'], m['spacing'], m['side_margin'], m['total_length']) == (3, 16.68, 82.86, 432.6)
+    w.close()
+
+
+def test_editions():
+    """GitHub edition carries no private panel; the local edition adds them, protected, and never loses them on save."""
+    import importlib.util
+    import subprocess
+    assert M.LOCAL_TEMPLATES == {} and M.VERSION_TEXT == M.APP_VERSION and set(M.DEFAULT_TEMPLATES) == M.PUBLIC_NAMES
+    spec_txt = (ROOT / 'JackStrip.spec').read_text(encoding='utf-8')
+    assert "if LOCAL:" in spec_txt and 'set JACKSTRIP_LOCAL=\n' in (ROOT / 'build_exe.bat').read_text(encoding='utf-8')
+    if (ROOT / '.git').exists():
+        try: ls = subprocess.run(['git', 'ls-files'], cwd=ROOT, capture_output=True, text=True).stdout
+        except OSError: ls = ''
+        assert 'local_templates' not in ls and '.enc' not in ls and '.jackstrip' not in ls
+    fp = os.path.abspath('local_templates.json')
+    pub = next(iter(M.PUBLIC_NAMES))
+    json.dump({'My private 2x48': dict(BANTAM), pub: dict(BANTAM), 'broken': 5}, open(fp, 'w'))
+    os.environ['JACKSTRIP_LOCAL'] = fp
+    try:
+        sp = importlib.util.spec_from_file_location('main_local', ROOT / 'main.py'); L = importlib.util.module_from_spec(sp); sp.loader.exec_module(L)
+    finally: os.environ.pop('JACKSTRIP_LOCAL')
+    assert set(L.LOCAL_TEMPLATES) == {'My private 2x48'} and L.VERSION_TEXT.endswith('LOCAL')
+    assert L.DEFAULT_TEMPLATES[pub] == M.DEFAULT_TEMPLATES[pub]            # a private file cannot change a named panel
+    d = tempfile.mkdtemp(); L.app_dir = lambda: d; L._user_data_dir = lambda: d
+    w = L.JackStripApp()
+    assert 'LOCAL' in w.windowTitle() and w.bays[0].cmb_mod.currentText() == 'My private 2x48' and w.bays[0].canvas.spacing == 7.94
+    p = L.save_library(w.library); assert set(L.decrypt_data(open(p, encoding='utf-8').read())) == {'My private 2x48'}
     w.close()
 
 

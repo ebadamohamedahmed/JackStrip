@@ -254,7 +254,7 @@ def paint_splash(p, w, h, progress=None, message='', show_bar=True):
     f2 = QFont(UI_FONT); f2.setPixelSize(15); f2.setWeight(QFont.DemiBold); f2.setLetterSpacing(QFont.AbsoluteSpacing, 2.5)
     p.setFont(f2); p.setPen(QColor('#8B97AD')); p.drawText(QPointF(jx + 3, by + 30), 'PATCHBAY LABEL STUDIO')
     f3 = QFont(UI_FONT); f3.setPixelSize(14); p.setFont(f3); p.setPen(QColor('#AEB8CA'))
-    p.drawText(QPointF(jx + 3, by + 62), f'PRO  ·  {APP_VERSION}')
+    p.drawText(QPointF(jx + 3, by + 62), f'PRO  ·  {VERSION_TEXT}')
     # footer
     f4 = QFont(UI_FONT); f4.setPixelSize(11); p.setFont(f4); p.setPen(QColor('#5D6A82'))
     p.drawText(QRectF(44, h - 34, w - 88, 16), Qt.AlignLeft | Qt.AlignVCenter, 'Ebada Broadcast Edition')
@@ -582,13 +582,11 @@ def tool_group(caption, widgets, spacing=6):
     for x in widgets: h.addWidget(x)
     v.addLayout(h); return w
 
-# 🛡️ TRUSTED REAL-WORLD DIMENSIONS ONLY (Not Estimated) - Ebada Edition
+# 🛡️ Factory templates of every edition: named panels only (maker + model). Panels without a maker/model belong to the
+#    LOCAL edition: they are read from a private file that is never part of the repository (see LOCAL_TEMPLATES).
 DEFAULT_TEMPLATES = {
-    'Video-TP-16-BNC-3G-OB': {'ports': 16, 'rows': 1, 'category': 'Video', 'label_width': 26.9, 'label_height': 9.0, 'spacing': 27.0, 'total_length': 462.0, 'center_gap': 0.0, 'side_margin': 15.0},
-    'Ebada Bantam 48 TT 2x48': {'ports': 48, 'rows': 2, 'category': 'Audio', 'label_width': 7.5, 'label_height': 8.0, 'spacing': 7.94, 'total_length': 415.0, 'center_gap': 12.7, 'side_margin': 10.6},
     'Argosy BS003124 BNC 1x24': {'ports': 24, 'rows': 1, 'category': 'Video', 'label_width': 17.7, 'label_height': 11.0, 'spacing': 18.2, 'total_length': 456.8, 'center_gap': 0.0, 'side_margin': 10.0},
     'Canare 32MD-ST Mid-Size 2x32': {'ports': 32, 'rows': 2, 'category': 'Video', 'label_width': 12.0, 'label_height': 8.0, 'spacing': 12.7, 'total_length': 430.0, 'center_gap': 0.0, 'side_margin': 11.8},
-    'Standard Video BNC 2x24': {'ports': 24, 'rows': 2, 'category': 'Video', 'label_width': 16.5, 'label_height': 11.0, 'spacing': 17.0, 'total_length': 428.0, 'center_gap': 0.0, 'side_margin': 10.0}
 }
 
 # ✅ MANUFACTURER-VERIFIED TEMPLATES (added V9.6, 18-12-2026)
@@ -913,6 +911,28 @@ for _n, _t in DEFAULT_TEMPLATES.items():
 for _t in VERIFIED_TEMPLATES.values():
     _t['confidence'] = 'manufacturer'
 DEFAULT_TEMPLATES.update(VERIFIED_TEMPLATES)   # factory templates: protected from deletion
+PUBLIC_NAMES = frozenset(DEFAULT_TEMPLATES)
+
+# ─────────────────────────────────────────────────────────────
+# 🏠 Editions — one source, two builds
+#    GitHub edition: build_exe.bat, no private data.
+#    Local edition : build_local.bat bundles the file named by JACKSTRIP_LOCAL as local_templates.json inside the EXE.
+# ─────────────────────────────────────────────────────────────
+def load_local_templates():
+    path = os.path.join(sys._MEIPASS, 'local_templates.json') if getattr(sys, 'frozen', False) and hasattr(sys, '_MEIPASS') \
+        else os.environ.get('JACKSTRIP_LOCAL', '')
+    if not path or not os.path.isfile(path): return {}
+    try:
+        with open(path, encoding='utf-8') as f: data = json.load(f)
+        return {str(k): dict(v) for k, v in data.items() if isinstance(v, dict) and 'ports' in v and k not in PUBLIC_NAMES}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+LOCAL_TEMPLATES = load_local_templates()
+DEFAULT_TEMPLATES = {**LOCAL_TEMPLATES, **DEFAULT_TEMPLATES}      # private panels first in the model list
+EDITION = 'LOCAL' if LOCAL_TEMPLATES else ''
+VERSION_TEXT = f'{APP_VERSION} {EDITION}'.strip()
+START_MODEL = next(iter(DEFAULT_TEMPLATES))
 
 # ─────────────────────────────────────────────────────────────
 # 🎯 Confidence levels — how much each template's dimensions can be trusted
@@ -1015,7 +1035,7 @@ def save_library(lib):
     """Store only user templates. Writes next to the program (falls back to the user's AppData folder if that
     folder is read-only) and keeps the previous file as .bak. Returns the path written."""
     global LIBRARY_PATH_USED
-    custom = {k: v for k, v in lib.items() if k not in DEFAULT_TEMPLATES}   # only user templates are stored
+    custom = {k: v for k, v in lib.items() if k not in PUBLIC_NAMES}   # never drops a private panel from the user's file
     data = encrypt_data(custom)
     errors = []
     for d in (app_dir(), _user_data_dir()):
@@ -1312,11 +1332,12 @@ class PatchPanelCanvas(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.ports_count, self.rows_count = 48, 2
-        self.category, self.panel_model, self.bay_id = 'Audio', 'Ebada Bantam 48 TT 2x48', 'PB-01'
-        self.label_width, self.label_height, self.spacing = 7.5, 8.0, 7.94
-        self.total_length, self.center_gap, self.side_margin = 415.0, 12.7, 10.6
-        self.right_margin = 10.6       # differs from side_margin (= left) when the jacks are not centred on the strip
+        t = DEFAULT_TEMPLATES[START_MODEL]
+        self.ports_count, self.rows_count = t['ports'], t.get('rows', 2)
+        self.category, self.panel_model, self.bay_id = t.get('category', 'Audio'), START_MODEL, 'PB-01'
+        self.label_width, self.label_height, self.spacing = t['label_width'], t['label_height'], t['spacing']
+        self.total_length, self.center_gap, self.side_margin = t['total_length'], t.get('center_gap', 0.0), t.get('side_margin', 5.0)
+        self.right_margin = t.get('right_margin', self.side_margin)       # differs from side_margin (= left) when the jacks are not centred on the strip
         self.jack_x = None             # irregular panels: every jack centre in mm from the strip's left end
 
         for R in ROWS:                                  # per-port lists for every strip (96 = MAX_PORTS)
@@ -1864,7 +1885,7 @@ class JackStripApp(QMainWindow):
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(f'{APP_NAME} {APP_VERSION}')
+        self.setWindowTitle(f'{APP_NAME} {VERSION_TEXT}')
         self._prv_dlg = None
 
         self.setWindowIcon(logo_icon())   # 🖼️ embedded logo — no icon.ico file needed
@@ -1881,7 +1902,7 @@ class JackStripApp(QMainWindow):
         brand.addWidget(logo_label(42, self.devicePixelRatioF()))
         bt = QVBoxLayout(); bt.setSpacing(0)
         b1 = QLabel('Jack<span style="color:#22D3EE;">Strip</span>'); b1.setObjectName('Brand'); b1.setTextFormat(Qt.RichText)
-        b2 = QLabel(f'PRO  ·  {APP_VERSION}'); b2.setObjectName('BrandSub')
+        b2 = QLabel(f'PRO  ·  {VERSION_TEXT}'); b2.setObjectName('BrandSub')
         bt.addWidget(b1); bt.addWidget(b2); brand.addLayout(bt)
         bw = QWidget(); bw.setLayout(brand)
 

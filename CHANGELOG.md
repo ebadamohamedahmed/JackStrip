@@ -11,6 +11,14 @@
   pitch 8.634 mm from Switchcraft's own designation strip template.
 - They are 📏 Measured, not ✅: some values were read off the drawings. Print a test strip first.
 
+## Two editions from one source
+- **GitHub edition** (`build_exe.bat`) — named panels only: every factory template now has a maker and model (74 models).
+  Three panels without a maker/model (`Video-TP-16-BNC-3G-OB`, `Ebada Bantam 48 TT 2x48`, `Standard Video BNC 2x24`) left the
+  factory list. Projects that use them still open and print with the dimensions stored in the project.
+- **Local edition** (`build_local.bat "path\to\local_templates.json"`) — builds `JackStrip_V9.12_LOCAL.exe` with your own
+  private templates built in and protected; the title shows `LOCAL`. The private file is ignored by git.
+- 28 automated tests, including a check that no private template file is tracked by git.
+
 ---
 
 # JackStrip PRO — V9.11 (22-12-2026)

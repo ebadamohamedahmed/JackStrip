@@ -3,14 +3,25 @@
 # Build:  build_exe.bat
 # The bootloader splash (assets/splash.png) shows instantly while the EXE unpacks; the app closes it and
 # continues with its own live splash. Set JACKSTRIP_NO_SPLASH=1 to build without it (fallback).
+# Editions: build_exe.bat = GitHub edition (no private data). build_local.bat sets JACKSTRIP_LOCAL to a private
+# template file, which is bundled as local_templates.json and gives JackStrip_V9.12_LOCAL.exe.
 import os
+import shutil
+LOCAL = os.environ.get('JACKSTRIP_LOCAL', '')
+datas = []
+if LOCAL:
+    if not os.path.isfile(LOCAL):
+        raise SystemExit('JACKSTRIP_LOCAL: file not found: ' + LOCAL)
+    os.makedirs('build', exist_ok=True)
+    shutil.copyfile(LOCAL, os.path.join('build', 'local_templates.json'))
+    datas = [(os.path.join('build', 'local_templates.json'), '.')]
 USE_SPLASH = os.environ.get('JACKSTRIP_NO_SPLASH') != '1' and os.path.exists(os.path.join('assets', 'splash.png'))
 
 a = Analysis(
     ['main.py'],
     pathex=[],
     binaries=[],
-    datas=[],
+    datas=datas,
     hiddenimports=['openpyxl'],
     hookspath=[],
     hooksconfig={},
@@ -34,7 +45,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='JackStrip_V9.12',
+    name='JackStrip_V9.12' + ('_LOCAL' if LOCAL else ''),
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

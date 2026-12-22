@@ -2,12 +2,13 @@
 build/
 dist/
 *.exe
-build_log.txt
+build_log*.txt
 __pycache__/
 *.pyc
 
 # local user data (never publish)
-patch_templates_library.enc
+patch_templates_library.enc*
+local_templates*.json
 *.jackstrip
 !samples/*.jackstrip
 

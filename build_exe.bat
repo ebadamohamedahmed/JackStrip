@@ -4,6 +4,9 @@ cd /d "%~dp0"
 echo ===================================================
 echo   Building dist\JackStrip_V9.12.exe (portable, single file)
 echo ===================================================
+rem GitHub edition: never bundle private templates
+set JACKSTRIP_LOCAL=
+set JACKSTRIP_NO_SPLASH=
 set PY=python
 where python >nul 2>nul || set PY=py
 %PY% -m pip install -r requirements.txt pyinstaller >nul
