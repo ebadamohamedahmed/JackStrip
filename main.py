@@ -17,7 +17,7 @@ ENCRYPTED_DB_FILE = 'patch_templates_library.enc'
 DB_KEY = bytes.fromhex('70eb2084643cb1c291d35021ba5e3d6e5e484b740d6c1982f606c34743c1a038')   # template-library key (fixed: existing libraries must keep opening)
 
 APP_NAME = 'JackStrip PRO'
-APP_VERSION = 'V9.12'
+APP_VERSION = 'V9.13'
 UI_FONT = 'Segoe UI'      # resolved to the best installed UI font in apply_theme()
 
 # 🎨 JackStrip identity — Ink/Slate surfaces, Signal Cyan accent, Tally Amber selection (see branding/BRAND.md)
@@ -693,6 +693,59 @@ VERIFIED_TEMPLATES.update({
         _canford_dwg(16, 3, 'Video', 16.68, 91.2, 432.6, 8.0, 0.0, '48-4370', 148),
     'Canford termination panel 1U 1x12 9-pin D-sub':
         _canford_dwg(12, 1, 'Network / Data', 37.5, 10.05, 432.6, 8.0, 0.0, '1U 1x12 9-pin D-sub termination panel kit', 154, lw=20.1),
+})
+
+# ✅ MOSSES & MITCHELL jackfields read from Canford's DWG strip templates (added V9.13, 23-12-2026)
+# Source: 9cMMslidein.zip, 9dMMsnapon.zip and 1bbgauge.zip on canford.co.uk (Resources of the 45-xxx product pages).
+#   strip = dimensioned outline; jack centres = lines on layer "TEXT CENTRES", the same in all three files and centred on the strip.
+#   The strip type changes the distance from the strip end to the first jack, so every type is a template of its own.
+_MM_STRIPS = {'slide-in': ('9c "M&M slide in"', None, None), 'snap-on': ('9d "M&M snap on"', 438.0, 6.0),
+              '8 mm strip': ('1b "B gauge"', 432.6, 8.0)}
+
+def _mm(ch, pitch, kind, codes, mid=None, slide=(435.0, 6.5), pair=None, note=''):
+    """mid = centre-to-centre distance across the centre divide; pair = distance inside a stereo pair (pitch = pair to pair)."""
+    tmpl, w, h = _MM_STRIPS[kind]
+    if w is None: w, h = slide
+    if pair:
+        extra = mid - (pitch - pair)
+        x = [pitch * (i // 2) + pair * (i % 2) + (extra if i >= ch // 2 else 0.0) for i in range(ch)]
+        jacks = [round(v + (w - x[-1]) / 2, 3) for v in x]; lw = pair; gap = 0.0; sm = round(jacks[0] - lw / 2, 3)
+        what = f'stereo pairs {pair:g} mm, next pair {pitch - pair:.2f} mm'
+    else:
+        jacks = None; lw = pitch; gap = round(mid - pitch, 4) if mid else 0.0; sm = round((w - ch * pitch - gap) / 2, 4)
+        what = f'pitch {pitch:.2f} mm'
+    t = {'ports': ch, 'rows': 2, 'category': 'Audio', 'label_width': lw, 'label_height': h, 'spacing': lw, 'total_length': w,
+         'center_gap': gap, 'side_margin': sm,
+         'source': (f'Canford designation strip template {tmpl} (DWG) for Mosses & Mitchell {codes}: strip {w:g} x {h:g} mm, {what}'
+                    + (f', {mid:.2f} mm between jacks {ch // 2} and {ch // 2 + 1}' if mid else '')
+                    + f', first jack {sm + lw / 2:.2f} mm from the strip end. {note}'
+                    + f'label_width={"pair distance" if pair else "pitch"} is derived.'),
+         'verified': True}
+    if jacks: t['jack_x'] = jacks
+    return t
+
+_MM_TT = (430.0, 9.4)      # slide-in strip of the bantam panels
+for _k in ('slide-in', 'snap-on'):
+    VERIFIED_TEMPLATES.update({
+        f'Mosses & Mitchell B-gauge 2x20, {_k} (45-020)': _mm(20, 20.89, _k, '45-020, 056'),
+        f'Mosses & Mitchell B-gauge 2x24, {_k} (45-024)': _mm(24, 17.26, _k, '45-024, 057' + (', 202' if _k == 'snap-on' else '')),
+        f'Mosses & Mitchell B-gauge 2x26, {_k} (45-026)': _mm(26, 15.88, _k, '45-026, 058'),
+        f'Mosses & Mitchell B-gauge 2x32, {_k} (45-025)': _mm(32, 13.0, _k, '45-025, 059'),
+        f'Mosses & Mitchell Bantam 40-way centre divide, {_k} (45-240)':
+            _mm(40, 10.4394, _k, '45-140, 240', mid=16.5664, slide=_MM_TT),
+        f'Mosses & Mitchell Bantam 48-way mono, centre divide, {_k} (45-248)':
+            _mm(48, 8.6565, _k, '45-148, 248, 748, 793' + (', 763, 768' if _k == 'snap-on' else ''), mid=16.35, slide=_MM_TT,
+                note='The template title rounds the pitch to 8.7 mm. '),
+        f'Mosses & Mitchell Bantam 2x48 mono, continuous, {_k} (45-247)':
+            _mm(48, 8.7, _k, '45-247, 794' + (', 747, 764, 767' if _k == 'snap-on' else ''), slide=_MM_TT),
+        f'Mosses & Mitchell Bantam 2x48 stereo, centre divide, {_k} (45-249)':
+            _mm(48, 17.3822, _k, '45-249, 749, 791' + (', 201, 761, 769' if _k == 'snap-on' else ''), mid=16.45, slide=_MM_TT, pair=8.0),
+    })
+_MM_1B = 'The template is for panels with one or more rows; use another bay for rows 3 and up. '
+VERIFIED_TEMPLATES.update({
+    'Mosses & Mitchell B-gauge 20-way, 8 mm strip (45-120 to 820)': _mm(20, 20.89, '8 mm strip', '45-020, 120 to 820', note=_MM_1B),
+    'Mosses & Mitchell B-gauge 24-way, 8 mm strip (45-124 to 824)': _mm(24, 17.26, '8 mm strip', '45-024, 124 to 824', note=_MM_1B),
+    'Mosses & Mitchell B-gauge 26-way, 8 mm strip (45-126 to 826)': _mm(26, 15.88, '8 mm strip', '45-026, 126 to 826', note=_MM_1B),
 })
 
 # ✅ BITTREE patchbays (added V9.9, 21-12-2026)

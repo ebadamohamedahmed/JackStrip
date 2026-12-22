@@ -3,7 +3,7 @@
 </p>
 
 <p align="center"><b>Design and print patchbay designation strips that line up with the jacks — at true size.</b><br>
-PRO · V9.12 · Ebada Broadcast Edition · Windows</p>
+PRO · V9.13 · Ebada Broadcast Edition · Windows</p>
 
 <p align="center">
   <a href="https://github.com/ebadamohamedahmed/JackStrip/releases/latest"><b>⬇ Download for Windows</b></a> ·
@@ -33,7 +33,7 @@ Built for broadcast work: OB vans, MCRs and studio jackfields.
 **Windows may show "Windows protected your PC".** The EXE is not code-signed, so SmartScreen does not know its publisher.
 Download it only from the releases page above and compare its SHA-256 with the `.sha256` file next to it:
 ```powershell
-Get-FileHash .\JackStrip_V9.12.exe
+Get-FileHash .\JackStrip_V9.13.exe
 ```
 If the two values are the same, choose **More info → Run anyway**. If they differ, delete the file. You can also
 [run it from source](#run-from-source).
@@ -47,7 +47,7 @@ If the two values are the same, choose **More info → Run anyway**. If they dif
   calibration line is printed on every page; long panels are split into left/right halves that each fit
   their own cut line.
 - **Templates** — factory templates (TT/Bantam, BNC, Mini-WECO, 12G) plus your own custom panels;
-  **69 models with manufacturer dimensions** — Canare patchbays and jack panels, Canford MUSA 3G HD, Bittree TT / Mini-WECo / keystone, Neutrik / Rean, AVP (see below), plus Neutrik NYS-SPP-L1 and Switchcraft StudioPatch 9625 measured on the makers' drawings.
+  **88 models with manufacturer dimensions** — Canare patchbays and jack panels, Canford MUSA 3G HD, Mosses & Mitchell B-gauge / bantam, Bittree TT / Mini-WECo / keystone, Neutrik / Rean, AVP (see below), plus Neutrik NYS-SPP-L1 and Switchcraft StudioPatch 9625 measured on the makers' drawings.
 - **Template library kept next to the program** — your custom templates are found however the app is started
   (double-clicked project, shortcut, other folder); the previous library is kept as `.bak` on every save.
 - **Editing** — per-label text, font, size (auto-fit or points), bold/italic, top colour bar, one- or
@@ -123,6 +123,24 @@ Not added on purpose: Canford 1U 2x26 (26 × 16.68 mm = 433.7 mm does not fit it
 pitch is ambiguous for that panel), Canford 3U 4x24 (strip count not published), Canare 32MD-ST-4U
 (32 × 13.5 mm exceeds its 431.8 mm strip). ADC does not publish
 designation-strip dimensions in text form, so it is not included yet — measure yours and save it as 📏 Measured.
+
+### Mosses & Mitchell
+Read from the DWG strip templates that Canford publishes for these jackfields (`9cMMslidein`, `9dMMsnapon`, `1bbgauge` on the 45-xxx
+product pages of canford.co.uk): dimensioned strip outline and jack-centre lines. **Check which strip your panel has** — the same panel
+with a slide-in or a snap-on strip has a different distance from the strip end to the first jack.
+
+| Panel (in JackStrip: name + strip type) | Jacks/row | Pitch (mm) | Across the centre (mm) | First jack, slide-in / snap-on / 8 mm strip | Canford codes 45-… |
+|---|---|---|---|---|---|
+| B-gauge 2x20 | 20 | 20.89 | – | 19.05 / 20.55 / 17.85 | 020, 056; 8 mm: 120 to 820 |
+| B-gauge 2x24 | 24 | 17.26 | – | 19.01 / 20.51 / 17.81 | 024, 057, 202; 8 mm: 124 to 824 |
+| B-gauge 2x26 | 26 | 15.88 | – | 19.00 / 20.50 / 17.80 | 026, 058; 8 mm: 126 to 826 |
+| B-gauge 2x32 | 32 | 13.00 | – | 16.00 / 17.50 / – | 025, 059 |
+| Bantam 40-way, centre divide | 40 | 10.44 | 16.57 | 8.37 / 12.37 / – | 140, 240 |
+| Bantam 48-way mono, centre divide | 48 | 8.66 | 16.35 | 7.73 / 11.73 / – | 148, 248, 748, 763, 768, 793 |
+| Bantam 2x48 mono, continuous | 48 | 8.70 | – | 10.55 / 14.55 / – | 247, 747, 764, 767, 794 |
+| Bantam 2x48 stereo, centre divide | 48 | 8.00 / 9.38 | 16.45 | 7.58 / 11.58 / – | 201, 249, 749, 761, 769, 791 |
+
+Strips: slide-in 435 × 6.5 mm (B-gauge) or 430 × 9.4 mm (bantam); snap-on 438 × 6.0 mm; 8 mm strip 432.6 × 8.0 mm.
 
 ### Bittree
 Pitch and printed label height from Bittree's own **Designation Strip Template** (.docx, linked on each product page
@@ -225,12 +243,12 @@ or double-click `run_from_source.bat`.
 build_exe.bat
 ```
 
-Produces `dist\JackStrip_V9.12.exe` (PyInstaller, single file, icon and splash from `assets/`).
+Produces `dist\JackStrip_V9.13.exe` (PyInstaller, single file, icon and splash from `assets/`).
 If the bootloader splash can't be built on your Python, the script rebuilds without it automatically.
 
-**Two editions, one source.** `build_exe.bat` builds the public edition: named panels only (74 models). To build a private edition
+**Two editions, one source.** `build_exe.bat` builds the public edition: named panels only (93 models). To build a private edition
 with your own panels built in, put them in a JSON file (same fields as in `main.py`) outside the repository and run
-`build_local.bat "C:\path\local_templates.json"`; the result is `dist\JackStrip_V9.12_LOCAL.exe`. Do not publish that EXE.
+`build_local.bat "C:\path\local_templates.json"`; the result is `dist\JackStrip_V9.13_LOCAL.exe`. Do not publish that EXE.
 
 ## Tests
 ```bat
@@ -282,7 +300,7 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 - **معايرة الطابعة:** صفحة مسطرة 200×150 مم، تقيسها وتُدخل القياس، فتُصحَّح كل طباعة لاحقة على نفس الطابعة.
 - **درجة الثقة لكل قالب:** ✅ بيانات المصنّع · 📏 مقاس (مع المصدر) · ⚠️ تقديري · ✏️ معدّل، مع تحذير قبل طباعة أبعاد غير مؤكدة.
 - **طباعة دقيقة:** الخانات تتبع خطوة الجاكات الفعلية والفجوة الوسطى والهوامش، مع خط معايرة 10 سم في كل صفحة.
-- **قوالب موثّقة:** 69 موديلاً بأبعاد من الشركة المصنّعة (Canare و Canford MUSA و Bittree و Neutrik / Rean و AVP)، إضافة إلى قوالبك الخاصة.
+- **قوالب موثّقة:** 88 موديلاً بأبعاد من الشركة المصنّعة أو من قوالب Canford الرسمية (Canare و Canford MUSA و Mosses & Mitchell و Bittree و Neutrik / Rean و AVP)، إضافة إلى قوالبك الخاصة.
 - **مكتبة القوالب بجانب البرنامج:** تظهر قوالبك مهما كانت طريقة فتح البرنامج، مع نسخة احتياطية `.bak` عند كل حفظ.
 - **تحرير سهل:** نص وخط ولون ودمج وتقسيم لكل ملصق، حتى 20 لوحة في المشروع الواحد.
 - **Excel:** تصدير واستيراد كامل للبيانات.
@@ -291,7 +309,7 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 **للتشغيل من الكود:** `pip install -r requirements.txt` ثم `python main.py`
 **لبناء ملف EXE:** شغّل `build_exe.bat`، وسيظهر الملف في مجلد `dist`.
 
-**نسختان من كود واحد:** ينتج `build_exe.bat` النسخة العامة، وفيها لوحات معروفة الشركة والموديل فقط (74 موديلاً). ولنسخة خاصة بقوالبك شغّل `build_local.bat "مسار ملف local_templates.json"`، فينتج `JackStrip_V9.12_LOCAL.exe`. لا تنشر هذه النسخة.
+**نسختان من كود واحد:** ينتج `build_exe.bat` النسخة العامة، وفيها لوحات معروفة الشركة والموديل فقط (93 موديلاً). ولنسخة خاصة بقوالبك شغّل `build_local.bat "مسار ملف local_templates.json"`، فينتج `JackStrip_V9.13_LOCAL.exe`. لا تنشر هذه النسخة.
 **الترخيص:** MIT — مجاني للاستخدام والتعديل والتوزيع (حتى تجارياً) بشرط إبقاء نص الترخيص واسم صاحب الحقوق. انظر `LICENSE` و `THIRD_PARTY_NOTICES.md`.
 **عند الطباعة:** اختر Actual size / 100% وليس Fit to page، ثم قِس خط المعايرة.
 **حجم الورق:** اختر A4 أو A3 بجانب زر الطباعة (بالعرض دائماً، ويُحفظ الاختيار). على **A3** تُطبع شرائط 19 إنش الكاملة (420–444 مم) **قطعة واحدة مائلة** (حوالي 22–31°) بطولها الحقيقي، لوحة واحدة في الصفحة — قُصّ على الخط المتقطع. على **A4** تُطبع الشرائط الأعرض من ~280 مم على نصفين (يسار / يمين).

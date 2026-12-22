@@ -300,7 +300,7 @@ def test_v99_bittree_templates():
 
 def test_v911_neutrik_templates():
     nt = {k: v for k, v in M.VERIFIED_TEMPLATES.items() if k.startswith('Neutrik')}
-    assert len(nt) == 9 and len(M.VERIFIED_TEMPLATES) == 69
+    assert len(nt) == 9 and len(M.VERIFIED_TEMPLATES) >= 69
     # first / last jack centre measured from the strip ends, as stored in Neutrik's .ppd files
     for n, first in (('Neutrik / Rean LA48-70 2x24', 17.3), ('Neutrik / Rean RPM48 2x24', 15.0), ('Neutrik NPPA-TT-32 2x16', 19.5)):
         t = nt[n]
@@ -488,6 +488,28 @@ def test_three_strip_panels():
     assert c.rows_count == 3 and c.C_l1_txt[0] == 'VTR-01' and c.C_l1_sp[0] == 2 and c.C_l1_txt[4] == 'CAM 5 MON'
     m = M.VERIFIED_TEMPLATES['Canford MUSA 3G HD 2U 3x16, two-way / monitoring (48-4370)']
     assert (m['rows'], m['spacing'], m['side_margin'], m['total_length']) == (3, 16.68, 82.86, 432.6)
+    w.close()
+
+
+
+def test_mosses_mitchell_templates():
+    """19 layouts; first-jack distances as printed on Canford's DWG templates, strip ends symmetric."""
+    mm = {n: t for n, t in M.VERIFIED_TEMPLATES.items() if n.startswith('Mosses & Mitchell')}
+    assert len(mm) == 19 and len(M.VERIFIED_TEMPLATES) == 88 and len(M.PUBLIC_NAMES) == 93
+    first = {'2x20': (19.05, 20.55), '2x24': (19.01, 20.51), '2x26': (19.0, 20.5), '2x32': (16.0, 17.5), '40-way': (8.37, 12.37),
+             '48-way mono': (7.73, 11.73), '2x48 mono': (10.55, 14.55), '2x48 stereo': (7.58, 11.58)}
+    first.update({'20-way, 8': (17.85,), '24-way, 8': (17.81,), '26-way, 8': (17.8,)})
+    w = _window(); t = w.bays[0]; seen = 0
+    for n in mm:
+        t.cmb_mod.setCurrentText(n); APP.processEvents(); c = t.canvas
+        want = next(v for k, v in first.items() if k in n)[1 if 'snap-on' in n else 0]
+        assert c.panel_model == n and c.confidence == 'manufacturer' and not w.untrusted_bays()
+        assert abs(c.jack_mm(0) - want) < 0.015, (n, c.jack_mm(0))
+        assert abs(c.jack_mm(0) - (c.strip_mm() - c.jack_mm(c.ports_count - 1))) < 0.01, n
+        seen += 1
+    assert seen == 19
+    s = mm['Mosses & Mitchell Bantam 2x48 stereo, centre divide, snap-on (45-249)']['jack_x']
+    assert abs(s[1] - s[0] - 8.0) < 0.002 and abs(s[2] - s[1] - 9.382) < 0.002 and abs(s[24] - s[23] - 16.45) < 0.002
     w.close()
 
 

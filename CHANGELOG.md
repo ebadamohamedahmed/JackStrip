@@ -1,3 +1,13 @@
+# JackStrip PRO — V9.13 (23-12-2026)
+
+## Template library — Mosses & Mitchell added (69 → 88 manufacturer models ✅)
+- **B-gauge** 20, 24, 26 and 32-way; **bantam** 40-way, 48-way mono (centre divide or continuous) and 48-way stereo pairs.
+- Each panel with its **slide-in** and its **snap-on** strip; the 20, 24 and 26-way B-gauge also with the 8 mm strip of the multi-row panels.
+- Source: the DWG strip templates that Canford publishes for these jackfields. Check which strip type your panel has.
+- The stereo-pair panels store a position for every jack; opening such a project needs V9.11 or later.
+
+---
+
 # JackStrip PRO — V9.12 (23-12-2026)
 
 ## Template library — AVP added (54 → 69 manufacturer models ✅)
