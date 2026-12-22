@@ -3,7 +3,7 @@
 </p>
 
 <p align="center"><b>Design and print patchbay designation strips that line up with the jacks — at true size.</b><br>
-PRO · V9.11 · Ebada Broadcast Edition · Windows</p>
+PRO · V9.12 · Ebada Broadcast Edition · Windows</p>
 
 <p align="center">
   <a href="https://github.com/ebadamohamedahmed/JackStrip/releases/latest"><b>⬇ Download for Windows</b></a> ·
@@ -33,7 +33,7 @@ Built for broadcast work: OB vans, MCRs and studio jackfields.
 **Windows may show "Windows protected your PC".** The EXE is not code-signed, so SmartScreen does not know its publisher.
 Download it only from the releases page above and compare its SHA-256 with the `.sha256` file next to it:
 ```powershell
-Get-FileHash .\JackStrip_V9.11.exe
+Get-FileHash .\JackStrip_V9.12.exe
 ```
 If the two values are the same, choose **More info → Run anyway**. If they differ, delete the file. You can also
 [run it from source](#run-from-source).
@@ -47,7 +47,7 @@ If the two values are the same, choose **More info → Run anyway**. If they dif
   calibration line is printed on every page; long panels are split into left/right halves that each fit
   their own cut line.
 - **Templates** — factory templates (TT/Bantam, BNC, Mini-WECO, 12G) plus your own custom panels;
-  **54 models with manufacturer dimensions** — Canare patchbays and jack panels, Canford MUSA 3G HD, Bittree TT / Mini-WECo / keystone, Neutrik / Rean (see below).
+  **69 models with manufacturer dimensions** — Canare patchbays and jack panels, Canford MUSA 3G HD, Bittree TT / Mini-WECo / keystone, Neutrik / Rean, AVP (see below), plus Neutrik NYS-SPP-L1 and Switchcraft StudioPatch 9625 measured on the makers' drawings.
 - **Template library kept next to the program** — your custom templates are found however the app is started
   (double-clicked project, shortcut, other folder); the previous library is kept as `.bak` on every save.
 - **Editing** — per-label text, font, size (auto-fit or points), bold/italic, top colour bar, one- or
@@ -121,8 +121,8 @@ negative (−8.7 mm) and the labels are 20.1 mm wide, keeping the end labels on 
 
 Not added on purpose: Canford 1U 2x26 (26 × 16.68 mm = 433.7 mm does not fit its 432 mm strip, so the published
 pitch is ambiguous for that panel), Canford 3U 4x24 (strip count not published), Canare 32MD-ST-4U
-(32 × 13.5 mm exceeds its 431.8 mm strip). Switchcraft and ADC do not publish
-designation-strip dimensions in text form, so they are not included yet — measure yours and save it as 📏 Measured.
+(32 × 13.5 mm exceeds its 431.8 mm strip). ADC does not publish
+designation-strip dimensions in text form, so it is not included yet — measure yours and save it as 📏 Measured.
 
 ### Bittree
 Pitch and printed label height from Bittree's own **Designation Strip Template** (.docx, linked on each product page
@@ -175,6 +175,40 @@ between groups is printed as it is on the panel:
 
 ³ The end jacks sit closer to the strip ends than half a label, so the first and last labels are cut at the strip end.
 
+### AVP
+Pitch, strip length, strip height and first-jack distance are printed on AVP's own **Designation Layout Drawings** (DXF, linked on
+the product pages of avpbroadcast.com), in inches. The strips have two 3.17 mm screw holes, 4.6 mm from the ends.
+
+| Model in JackStrip | Jacks/row | Rows | Pitch (mm) | Strip (mm) | AVP drawing |
+|---|---|---|---|---|---|
+| AVP WECO / longframe 2x24 1RU (E1) | 24 | 2 | 15.875 | 444.5 × 6.65 | 224E1-C-AJMUV-TJMUV-DD |
+| AVP WECO / longframe 2x24 1.5RU (E15) | 24 | 2 | 15.875 | 444.5 × 14.43 | 224E15-C-AJMUV-TJMUV-DD |
+| AVP WECO / longframe 2x24 2RU (E2) | 24 | 2 | 15.875 | 444.5 × 21.79 | 224E2-C-AJMUV-TJMUV-DD |
+| AVP WECO / longframe 2x26 1RU (E1) | 26 | 2 | 15.875 | 444.5 × 6.65 | 226E1-C-AJMUV-TJMUV-DD |
+| AVP WECO / longframe 2x26 1.5RU (E15) | 26 | 2 | 15.875 | 444.5 × 14.43 | 226E15-C-AJMUV-TJMUV-DD |
+| AVP WECO / longframe 2x26 2RU (E2) | 26 | 2 | 15.875 | 444.5 × 21.79 | 226E2-C-AJMUV-TJMUV-DD |
+| AVP WECO / longframe 2x28 1RU (E1) | 28 | 2 | 15.875 | 452.12 × 6.65 | 228E1-C-AJMUV-TJMUV-DD |
+| AVP WECO / longframe 2x28 1.5RU (E15) | 28 | 2 | 15.875 | 452.12 × 14.43 | 228E15-C-AJMUV-TJMUV-DD |
+| AVP WECO / longframe 2x28 2RU (E2) | 28 | 2 | 15.875 | 452.12 × 21.79 | 228E2-C-AJMUV-TJMUV-DD |
+| AVP Mini-WECO 3x32 2RU (AV-D332E2) | 32 | 3 | 12.7 | 444.5 × 16 | 332E2-D-AV-DD |
+| AVP Micro video 2x48 1RU (AV-K248E1) | 48 | 2 | 8.636 | 444.5 × 10.16 | 248E1-K-AV |
+| AVP Micro video 2x48 1.5RU (AV-K248E15) | 48 | 2 | 8.636 | 444.5 × 20.57 | 248E15-K-AV-DD |
+| AVP Bantam 2x48 1RU (AP/TP-B248E1) | 48 | 2 | 8.636 | 431.8 × 8.64 | 248E1-B-AP-TP-DD |
+| AVP Bantam 2x48 2RU (AP/TP-B248E2) | 48 | 2 | 8.3312 | 422.25 × 21.79 | 248E2-B-AP-TP-DD |
+| AVP Longframe RPT 2x24 2RU (AP/TP-A224E2) | 24 | 2 | 15.875 | 422.25 × 21.59 | AP-A224E2 |
+
+## Measured on manufacturer drawings (📏)
+The maker's drawing was used, but some values are not printed as numbers, so these are marked 📏 Measured, not ✅.
+Print one test strip and compare it with the panel first.
+
+| Model in JackStrip | Jacks/row | Rows | Pitch (mm) | Strip (mm) | First / last jack from strip ends (mm) | Source |
+|---|---|---|---|---|---|---|
+| Neutrik NYS-SPP-L1 2x24 | 24 | 2 | 18.0 | 430.45 × 6.0 | 10.24 / 6.21 | Neutrik DXF `nys-spp-l1-2` |
+| Switchcraft StudioPatch 9625 – left half | 24 | 2 | 8.634 | 209.6 × 6.1 | 6.7 / 4.3 | drawing `9625_CD` + Switchcraft strip template |
+| Switchcraft StudioPatch 9625 – right half | 24 | 2 | 8.634 | 209.6 × 6.1 | 4.3 / 6.7 | drawing `9625_CD` + Switchcraft strip template |
+
+The 9625 has separate strips for each half, so use one bay for J01–J24 and one for J25–J48.
+
 ## Your panel is not listed?
 [Request it](https://github.com/ebadamohamedahmed/JackStrip/issues/new?template=panel_request.yml) with a datasheet link or caliper measurements, or add it yourself with
 **➕ Add panel**. Measured panels are marked 📏 with who measured them and how; ✅ is only for manufacturer data.
@@ -190,7 +224,7 @@ or double-click `run_from_source.bat`.
 ```bat
 build_exe.bat
 ```
-Produces `dist\JackStrip_V9.11.exe` (PyInstaller, single file, icon and splash from `assets/`).
+Produces `dist\JackStrip_V9.12.exe` (PyInstaller, single file, icon and splash from `assets/`).
 If the bootloader splash can't be built on your Python, the script rebuilds without it automatically.
 
 ## Tests
@@ -243,7 +277,7 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 - **معايرة الطابعة:** صفحة مسطرة 200×150 مم، تقيسها وتُدخل القياس، فتُصحَّح كل طباعة لاحقة على نفس الطابعة.
 - **درجة الثقة لكل قالب:** ✅ بيانات المصنّع · 📏 مقاس (مع المصدر) · ⚠️ تقديري · ✏️ معدّل، مع تحذير قبل طباعة أبعاد غير مؤكدة.
 - **طباعة دقيقة:** الخانات تتبع خطوة الجاكات الفعلية والفجوة الوسطى والهوامش، مع خط معايرة 10 سم في كل صفحة.
-- **قوالب موثّقة:** 54 موديلاً بأبعاد من الشركة المصنّعة (Canare و Canford MUSA و Bittree و Neutrik / Rean)، إضافة إلى قوالبك الخاصة.
+- **قوالب موثّقة:** 69 موديلاً بأبعاد من الشركة المصنّعة (Canare و Canford MUSA و Bittree و Neutrik / Rean و AVP)، إضافة إلى قوالبك الخاصة.
 - **مكتبة القوالب بجانب البرنامج:** تظهر قوالبك مهما كانت طريقة فتح البرنامج، مع نسخة احتياطية `.bak` عند كل حفظ.
 - **تحرير سهل:** نص وخط ولون ودمج وتقسيم لكل ملصق، حتى 20 لوحة في المشروع الواحد.
 - **Excel:** تصدير واستيراد كامل للبيانات.

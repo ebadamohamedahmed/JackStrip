@@ -1,3 +1,18 @@
+# JackStrip PRO — V9.12 (23-12-2026)
+
+## Template library — AVP added (54 → 69 manufacturer models ✅)
+- **AVP** WECO / longframe 2x24, 2x26 and 2x28 (1RU, 1.5RU, 2RU), Mini-WECO 3x32 2RU, micro video 2x48 (1RU, 1.5RU),
+  bantam 2x48 (1RU, 2RU) and longframe RPT 2x24 2RU.
+- Source: the dimensions printed on AVP's own Designation Layout Drawings (DXF).
+
+## Template library — two widely sold audio patchbays (📏 Measured)
+- **Neutrik NYS-SPP-L1 2x24** — measured on Neutrik's own DXF drawing: 18.0 mm pitch, 430.45 mm label recess.
+- **Switchcraft StudioPatch 9625** — left half and right half (the panel has separate 209.6 × 6.1 mm strips per 24 jacks);
+  pitch 8.634 mm from Switchcraft's own designation strip template.
+- They are 📏 Measured, not ✅: some values were read off the drawings. Print a test strip first.
+
+---
+
 # JackStrip PRO — V9.11 (22-12-2026)
 
 ## Template library — Neutrik / Rean added (45 → 54 manufacturer models)

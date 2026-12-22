@@ -17,7 +17,7 @@ ENCRYPTED_DB_FILE = 'patch_templates_library.enc'
 DB_KEY = bytes.fromhex('70eb2084643cb1c291d35021ba5e3d6e5e484b740d6c1982f606c34743c1a038')   # template-library key (fixed: existing libraries must keep opening)
 
 APP_NAME = 'JackStrip PRO'
-APP_VERSION = 'V9.11'
+APP_VERSION = 'V9.12'
 UI_FONT = 'Segoe UI'      # resolved to the best installed UI font in apply_theme()
 
 # 🎨 JackStrip identity — Ink/Slate surfaces, Signal Cyan accent, Tally Amber selection (see branding/BRAND.md)
@@ -822,6 +822,89 @@ VERIFIED_TEMPLATES.update({
     'Neutrik / Rean NYS-SPP 2x24 (China)':
         _neutrik_x([11.64, 29.68, 47.72, 65.76, 83.8, 101.8, 119.9, 137.9, 156.0, 174.0, 192.0, 210.1, 228.1, 246.2, 264.2, 282.2,
                     300.3, 318.3, 336.4, 354.4, 372.4, 390.5, 408.5, 426.6], 444.0, 5.5, 'NYS-SPP China.ppd'),
+})
+# ✅ AVP patchbays (added V9.12, 23-12-2026)
+# Source: AVP "Designation Layout Drawing" DXF files linked on the product pages of avpbroadcast.com. All values are printed on the
+#   drawings in inches: strip length, strip height, jack pitch and strip end -> first jack. Jack circles in the DXF confirm the pitch.
+#   Check: (strip - N x pitch) / 2 + pitch / 2 = printed first-jack distance (within 0.04 mm) -> jacks are centred, no centre gap.
+#   Each strip has two 3.17 mm screw holes, 4.6 mm from its ends (on 2x28 panels they touch the first and last label).
+def _avp(ch, rows, cat, pitch_in, strip_in, height_in, first_in, dwg, models):
+    p, s = round(pitch_in * 25.4, 4), round(strip_in * 25.4, 3)
+    return {'ports': ch, 'rows': rows, 'category': cat, 'label_width': p, 'label_height': round(height_in * 25.4, 2), 'spacing': p,
+            'total_length': s, 'center_gap': 0.0, 'side_margin': round((s - ch * p) / 2, 4),
+            'source': (f'AVP Designation Layout Drawing {dwg}.dxf (avpbroadcast.com), printed values: pitch {pitch_in:g} in, strip '
+                       f'{strip_in:g} x {height_in:g} in, first jack {first_in:g} in from the strip end. Fits {models}. label_width=pitch is derived.'),
+            'verified': True}
+
+VERIFIED_TEMPLATES.update({
+    'AVP WECO / longframe 2x24 1RU (E1)':
+        _avp(24, 2, 'Video', 0.625, 17.5, 0.262, 1.563, '224E1-C-AJMUV-TJMUV-DD',
+             'AV-C224E1, AJ/AM/AU-A224E1, TJ/TM/TU/TV-A224E1'),
+    'AVP WECO / longframe 2x24 1.5RU (E15)':
+        _avp(24, 2, 'Video', 0.625, 17.5, 0.568, 1.5625, '224E15-C-AJMUV-TJMUV-DD',
+             'AV-C224E15, AJ/AM/AU-A224E15, TJ/TM/TU-A224E15'),
+    'AVP WECO / longframe 2x24 2RU (E2)':
+        _avp(24, 2, 'Video', 0.625, 17.5, 0.858, 1.563, '224E2-C-AJMUV-TJMUV-DD',
+             'AV-C224E2, AJ/AM/AU-A224E2, TJ/TM/TU/TV-A224E2'),
+    'AVP WECO / longframe 2x26 1RU (E1)':
+        _avp(26, 2, 'Video', 0.625, 17.5, 0.262, 0.938, '226E1-C-AJMUV-TJMUV-DD',
+             'AV-C226E1, AJ/AM/AU-A226E1, TJ/TM/TU/TV-A226E1'),
+    'AVP WECO / longframe 2x26 1.5RU (E15)':
+        _avp(26, 2, 'Video', 0.625, 17.5, 0.568, 0.938, '226E15-C-AJMUV-TJMUV-DD',
+             'AV-C226E15, AJ/AM/AU-A226E15, TJ/TM/TU-A226E15'),
+    'AVP WECO / longframe 2x26 2RU (E2)':
+        _avp(26, 2, 'Video', 0.625, 17.5, 0.858, 0.938, '226E2-C-AJMUV-TJMUV-DD',
+             'AV-C226E2, AJ/AM/AU-A226E2, TJ/TM/TU/TV-A226E2'),
+    'AVP WECO / longframe 2x28 1RU (E1)':
+        _avp(28, 2, 'Video', 0.625, 17.8, 0.262, 0.4625, '228E1-C-AJMUV-TJMUV-DD',
+             'AV-C228E1, AJ/AM/AU-A228E1, TJ/TM/TU/TV-A228E1'),
+    'AVP WECO / longframe 2x28 1.5RU (E15)':
+        _avp(28, 2, 'Video', 0.625, 17.8, 0.568, 0.4625, '228E15-C-AJMUV-TJMUV-DD',
+             'AV-C228E15, AJ/AM/AU-A228E15, TJ/TM/TU-A228E15'),
+    'AVP WECO / longframe 2x28 2RU (E2)':
+        _avp(28, 2, 'Video', 0.625, 17.8, 0.858, 0.4625, '228E2-C-AJMUV-TJMUV-DD',
+             'AV-C228E2, AJ/AM/AU-A228E2, TJ/TM/TU/TV-A228E2'),
+    'AVP Mini-WECO 3x32 2RU (AV-D332E2)':
+        _avp(32, 3, 'Video', 0.5, 17.5, 0.63, 1.0, '332E2-D-AV-DD',
+             'AV-D332E2'),
+    'AVP Micro video 2x48 1RU (AV-K248E1)':
+        _avp(48, 2, 'Video', 0.34, 17.5, 0.4, 0.76, '248E1-K-AV',
+             'AV-K248E1'),
+    'AVP Micro video 2x48 1.5RU (AV-K248E15)':
+        _avp(48, 2, 'Video', 0.34, 17.5, 0.81, 0.76, '248E15-K-AV-DD',
+             'AV-K248E15'),
+    'AVP Bantam 2x48 1RU (AP/TP-B248E1)':
+        _avp(48, 2, 'Audio', 0.34, 17.0, 0.34, 0.51, '248E1-B-AP-TP-DD',
+             'AP-B248E1, TP-B248E1'),
+    'AVP Bantam 2x48 2RU (AP/TP-B248E2)':
+        _avp(48, 2, 'Audio', 0.328, 16.624, 0.858, 0.604, '248E2-B-AP-TP-DD',
+             'AP-B248E2, TP-B248E2'),
+    'AVP Longframe RPT 2x24 2RU (AP/TP-A224E2)':
+        _avp(24, 2, 'Audio', 0.625, 16.624, 0.85, 1.125, 'AP-A224E2',
+             'AP-A224E2, TP-A224E2'),
+})
+# 📏 MEASURED ON MANUFACTURER DRAWINGS (added V9.12, 23-12-2026) — some values are not printed as numbers, so NOT "manufacturer".
+# Neutrik NYS-SPP-L1: neutrik.com DXF nys-spp-l1-2.dxf (front view, scale 0.616 from the printed 483 mm width): jack circles
+#   11.088 units apart = 18.000 mm; label recess between the vertical lines 99.2001 and 364.3567 = 430.45 mm, 6.06 mm high;
+#   first jack 10.24 mm from its left end, last jack 6.21 mm from its right end.
+# Switchcraft StudioPatch 9625: strip 8.25 x 0.24 in (209.6 x 6.1 mm) printed on drawing 9625_CD Rev 0A, one strip per 24 jacks;
+#   pitch from Switchcraft's 96_Point_EZ_NORM_Patchbays_Template.doc (24 cells = 11748 twips -> 8.634 mm). The drawing shows the
+#   24 cells flush with the strip end at the panel centre; the rest of the strip (about 2.4 mm) is at the outer end.
+_NYS_L1_X = [round(10.24 + 18.0 * i, 2) for i in range(24)]
+_SW9625 = {'ports': 24, 'rows': 2, 'category': 'Audio', 'label_width': 8.634, 'label_height': 6.1, 'spacing': 8.634,
+           'total_length': 209.6, 'center_gap': 0.0, 'confidence': 'measured',
+           'source': 'Strip 209.6 x 6.1 mm: Switchcraft drawing 9625_CD Rev 0A; pitch 8.634 mm: Switchcraft 96-point designation strip '
+                     'template (.doc, 11748 twips / 24); end margins read off the drawing (about 0.5 mm). Print a test strip first.'}
+_SW_REST = round(209.6 - 24 * 8.634, 3)
+DEFAULT_TEMPLATES.update({
+    'Neutrik NYS-SPP-L1 2x24': {
+        'ports': 24, 'rows': 2, 'category': 'Audio', 'label_width': 18.0, 'label_height': 6.0, 'spacing': 18.0,
+        'total_length': 430.45, 'center_gap': 0.0, 'side_margin': 1.24, 'right_margin': -2.79, 'jack_x': _NYS_L1_X,
+        'confidence': 'measured',
+        'source': 'Measured on Neutrik drawing nys-spp-l1-2.dxf (neutrik.com, 23-12-2026): pitch 18.0 mm, label recess 430.45 x 6.06 mm. '
+                  'The recess is not named in the drawing. Print a test strip first.'},
+    'Switchcraft StudioPatch 9625 2x24 - left half (J01-J24)':  dict(_SW9625, side_margin=_SW_REST, right_margin=0.0),
+    'Switchcraft StudioPatch 9625 2x24 - right half (J25-J48)': dict(_SW9625, side_margin=0.0, right_margin=_SW_REST),
 })
 # 📏 Original factory templates: the author states these are real-world dimensions, not estimates.
 _ORIGINAL_SRC = 'Original JackStrip factory template — real-world dimensions per author (not manufacturer-published).'

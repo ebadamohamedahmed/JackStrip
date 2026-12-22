@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# JackStrip PRO V9.11 - portable single-file build
+# JackStrip PRO V9.12 - portable single-file build
 # Build:  build_exe.bat
 # The bootloader splash (assets/splash.png) shows instantly while the EXE unpacks; the app closes it and
 # continues with its own live splash. Set JACKSTRIP_NO_SPLASH=1 to build without it (fallback).
@@ -34,7 +34,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='JackStrip_V9.11',
+    name='JackStrip_V9.12',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

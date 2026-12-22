@@ -294,12 +294,39 @@ def test_v99_bittree_templates():
 
 def test_v911_neutrik_templates():
     nt = {k: v for k, v in M.VERIFIED_TEMPLATES.items() if k.startswith('Neutrik')}
-    assert len(nt) == 9 and len(M.VERIFIED_TEMPLATES) == 54
+    assert len(nt) == 9 and len(M.VERIFIED_TEMPLATES) == 69
     # first / last jack centre measured from the strip ends, as stored in Neutrik's .ppd files
     for n, first in (('Neutrik / Rean LA48-70 2x24', 17.3), ('Neutrik / Rean RPM48 2x24', 15.0), ('Neutrik NPPA-TT-32 2x16', 19.5)):
         t = nt[n]
         assert abs(t['side_margin'] + t['spacing'] / 2 - first) < 0.001 and t['rows'] == 2, n
         assert 'Neutrik Patchlabel 1.0' in t['source'] and M.template_confidence(t) == 'manufacturer', n
+
+
+def test_v912_avp_templates():
+    avp = {k: v for k, v in M.VERIFIED_TEMPLATES.items() if k.startswith('AVP')}
+    assert len(avp) == 15
+    # strip end -> first jack as printed on the drawings (inches)
+    for n, first in (('AVP WECO / longframe 2x26 1RU (E1)', .938), ('AVP WECO / longframe 2x28 2RU (E2)', .4625),
+                     ('AVP Mini-WECO 3x32 2RU (AV-D332E2)', 1.0), ('AVP Bantam 2x48 2RU (AP/TP-B248E2)', .604),
+                     ('AVP Micro video 2x48 1RU (AV-K248E1)', .76)):
+        t = avp[n]; assert abs(t['side_margin'] + t['spacing'] / 2 - first * 25.4) < 0.05, n
+        assert 'AVP Designation Layout Drawing' in t['source'] and M.template_confidence(t) == 'manufacturer'
+    assert avp['AVP Mini-WECO 3x32 2RU (AV-D332E2)']['rows'] == 3
+
+
+def test_v912_templates_measured_on_drawings():
+    w = _window(); t = w.bays[0]; c = t.canvas
+    for name, first, last, total in (('Neutrik NYS-SPP-L1 2x24', 10.24, 6.21, 430.45),
+                                     ('Switchcraft StudioPatch 9625 2x24 - left half (J01-J24)', 6.70, 4.317, 209.6),
+                                     ('Switchcraft StudioPatch 9625 2x24 - right half (J25-J48)', 4.317, 6.70, 209.6)):
+        t.cmb_mod.setCurrentText(name); APP.processEvents()
+        assert c.panel_model == name and c.confidence == 'measured' and c.conf_source
+        assert abs(c.jack_mm(0) - first) < 0.02 and abs(total - c.jack_mm(23) - last) < 0.02 and abs(c.strip_mm() - total) < 0.01, name
+        pr, rects = _print_rects(w, QPageSize(QSizeF(520, 400), QPageSize.Millimeter, 'big'), QPageLayout.Portrait)
+        mx = pr.logicalDpiX() / 25.4; strip = [r for s, r in rects if s == Qt.DashLine][0]
+        assert abs(strip.width() / mx - total) < 0.05
+        assert all(r.right() <= strip.right() + 0.5 for s, r in rects if s != Qt.DashLine), name
+    w.close()
 
 
 # jack centres (mm from the strip start) spot-checked against the .ppd files: first, 24th/12th, next, last, strip length
