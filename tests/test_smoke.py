@@ -270,7 +270,7 @@ def test_library_lives_next_to_program_not_current_folder():
 
 def test_v98_manufacturer_templates():
     canford = {k: v for k, v in M.VERIFIED_TEMPLATES.items() if k.startswith('Canford')}
-    assert len(canford) == 11
+    assert len(canford) == 11 + 38
     b = canford['Canford Bantam jackfield 1U 2x48 mono-pitch, centre-space (45-4150)']
     assert (b['spacing'], b['center_gap'], b['side_margin'], b['total_length'], b['label_height']) == (8.7, 5.09, 4.95, 432.59, 8.0)
     t6 = canford['Canford microMUSA 12G UHD 1U 2x24 (48-4501)']
@@ -495,7 +495,7 @@ def test_three_strip_panels():
 def test_mosses_mitchell_templates():
     """19 layouts; first-jack distances as printed on Canford's DWG templates, strip ends symmetric."""
     mm = {n: t for n, t in M.VERIFIED_TEMPLATES.items() if n.startswith('Mosses & Mitchell')}
-    assert len(mm) == 19 and len(M.VERIFIED_TEMPLATES) == 88 and len(M.PUBLIC_NAMES) == 93
+    assert len(mm) == 19 and len(M.VERIFIED_TEMPLATES) == 126 and len(M.PUBLIC_NAMES) == 131
     first = {'2x20': (19.05, 20.55), '2x24': (19.01, 20.51), '2x26': (19.0, 20.5), '2x32': (16.0, 17.5), '40-way': (8.37, 12.37),
              '48-way mono': (7.73, 11.73), '2x48 mono': (10.55, 14.55), '2x48 stereo': (7.58, 11.58)}
     first.update({'20-way, 8': (17.85,), '24-way, 8': (17.81,), '26-way, 8': (17.8,)})
@@ -510,6 +510,31 @@ def test_mosses_mitchell_templates():
     assert seen == 19
     s = mm['Mosses & Mitchell Bantam 2x48 stereo, centre divide, snap-on (45-249)']['jack_x']
     assert abs(s[1] - s[0] - 8.0) < 0.002 and abs(s[2] - s[1] - 9.382) < 0.002 and abs(s[24] - s[23] - 16.45) < 0.002
+    w.close()
+
+
+
+def test_v914_canford_panels():
+    """38 panels with stored jack positions: fit the strip, labels don't overlap, A4 halves join, Adjust + OK changes nothing."""
+    ts = {n: t for n, t in M.VERIFIED_TEMPLATES.items() if 'e.g. 4' in t['source']}
+    assert len(ts) == 38
+    w = _window(); tab = w.bays[0]; c = tab.canvas
+    for n, t in ts.items():
+        tab.cmb_mod.setCurrentText(n); APP.processEvents()
+        assert c.panel_model == n and c.jack_x == t['jack_x'] and c.confidence == 'manufacturer', n
+        e = [c.label_edges(i) for i in range(c.ports_count)]
+        assert e[0][0] >= -0.001 and e[-1][1] <= c.strip_mm() + 0.001 and all(a[1] <= b[0] + 0.006 for a, b in zip(e, e[1:])), n
+        assert abs(sum(e[0]) / 2 - c.jack_mm(0)) < 0.01 and abs(sum(e[-1]) / 2 - c.jack_mm(c.ports_count - 1)) < 0.01, n
+        m = c.ports_count // 2; a, b = c.part_mm(0, m)[1], c.part_mm(m, c.ports_count)[1]
+        assert abs(a + b - c.strip_mm()) < 0.01 and max(a, b) < 280, n          # fits A4 landscape
+        d = M.FineTuneDialog(c.label_width, c.label_height, c.spacing, c.center_gap, c.side_margin, w, confidence=c.confidence,
+                             source=c.conf_source, right_margin=c.right_margin, jack_x=c.jack_x, total=c.total_length)
+        assert not d.changed() and d.result_confidence()[0] == 'manufacturer', n
+        assert all(abs(x - y) < 0.006 for x, y in zip(d.get_values(), (c.label_width, c.label_height, c.spacing, c.center_gap, c.side_margin))), n
+    j = ts['Canford RJ45 PRO patch panel 1x16 (45-3444)']['jack_x']; assert abs(j[8] - j[7] - 98.6) < 0.002 and abs(j[1] - j[0] - 17.4) < 0.002
+    tab.cmb_mod.setCurrentText('Canford tailboard panel 2U 4-way (47-8586)')
+    pr, rects = _print_rects(w, QPageSize(QSizeF(520, 400), QPageSize.Millimeter, 'big'), QPageLayout.Portrait)
+    s = [r for st, r in rects if st == Qt.DashLine][0]; assert abs(s.width() / (pr.logicalDpiX() / 25.4) - 432.6) < 0.1
     w.close()
 
 

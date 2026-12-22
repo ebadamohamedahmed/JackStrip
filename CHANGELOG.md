@@ -1,3 +1,18 @@
+# JackStrip PRO — V9.14 (23-12-2026)
+
+## Template library — 38 Canford panels added (88 → 126 manufacturer models ✅)
+- **BNC / DIN 1.0/2.3 / Micro BNC** 12 to 48-way including 12G; **microMUSA** 2x48; **MUSA** and **B-Gauge** 1U 2x26, **B-Gauge** 1U 2x24.
+- **XLR / universal** 16, 12, 8-way and half rack; **RJ45 PRO** 8, 16, 24-way; **Ethercon**; **Keystone** 8, 16, 24-way.
+- **Fibre / opticalCON** 8 to 24-way; **tailboard panels** 2U with 2, 4, 5, 6, 7 and 8 connectors; **DVI** 4 and 6-way.
+- Source: 37 DWG strip templates linked on Canford's product pages; every jack position is stored and was compared with the drawing.
+- The Canford 1U 2x26 panel, left out before because of its ambiguous pitch, is settled by its own template (141).
+
+## Fixed
+- **Adjust** accepts label widths and pitches above 50 mm (wide panels were changed to 50 mm by opening it and pressing OK), and no longer marks
+  a panel with stored jack positions as Modified when nothing was changed.
+
+---
+
 # JackStrip PRO — V9.13 (23-12-2026)
 
 ## Template library — Mosses & Mitchell added (69 → 88 manufacturer models ✅)

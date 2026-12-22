@@ -17,7 +17,7 @@ ENCRYPTED_DB_FILE = 'patch_templates_library.enc'
 DB_KEY = bytes.fromhex('70eb2084643cb1c291d35021ba5e3d6e5e484b740d6c1982f606c34743c1a038')   # template-library key (fixed: existing libraries must keep opening)
 
 APP_NAME = 'JackStrip PRO'
-APP_VERSION = 'V9.13'
+APP_VERSION = 'V9.14'
 UI_FONT = 'Segoe UI'      # resolved to the best installed UI font in apply_theme()
 
 # 🎨 JackStrip identity — Ink/Slate surfaces, Signal Cyan accent, Tally Amber selection (see branding/BRAND.md)
@@ -695,6 +695,69 @@ VERIFIED_TEMPLATES.update({
         _canford_dwg(12, 1, 'Network / Data', 37.5, 10.05, 432.6, 8.0, 0.0, '1U 1x12 9-pin D-sub termination panel kit', 154, lw=20.1),
 })
 
+# ✅ CANFORD termination, connection and tailboard panels from Canford's own DWG templates (added V9.14, 23-12-2026)
+# Source: "Designation Template NNN.zip" linked on the canford.co.uk product pages: strip = polyline "Designation Strip",
+#   jack centres = lines "Text Centres". The drawing shows one strip and serves panels with one or more rows.
+#   Every jack position is stored, so A4 halves join at the exact length. label_width = 2 x the shorter end distance (at most the
+#   smallest jack distance): end labels stay centred on their jacks. It can be raised to the jack distance in Adjust.
+# Not added: 153 (bantam stereo 45-4160: 12.3 mm group gap in the drawing, 12.1 mm on the web page) and
+#            106 (3-way tailboard, 186 mm: half of the strip is too long for A4).
+def _canford_x(tmpl, n, first, pitch, codes, rows=1, cat='Video', strip=(432.6, 8.0), mid=None, note=''):
+    """mid = distance between the two middle jacks when the panel has two groups."""
+    w, h = strip
+    x = [round(first + pitch * i + ((mid - pitch) if mid and i >= n // 2 else 0.0), 3) for i in range(n)]
+    lw = math.floor(min(pitch, 2 * x[0], 2 * (w - x[-1])) * 100 + 1e-6) / 100
+    return {'ports': n, 'rows': rows, 'category': cat, 'label_width': lw, 'label_height': h, 'spacing': lw, 'total_length': w,
+            'center_gap': 0.0, 'side_margin': round(x[0] - lw / 2, 3), 'right_margin': round(w - x[-1] - lw / 2, 3), 'jack_x': x,
+            'source': (f'Canford designation strip template {tmpl} (DWG), e.g. {codes}: strip {w:g} x {h:g} mm, pitch {round(pitch, 3):g} mm'
+                       + (f' in two groups, {mid:g} mm between jacks {n // 2} and {n // 2 + 1}' if mid else '')
+                       + f', first jack {first:g} mm from the strip end. {note}label_width={lw:g} is derived.'),
+            'verified': True}
+
+_BNC = 'Canford BNC / DIN 1.0/2.3 / Micro BNC'
+_ND = 'Network / Data'
+VERIFIED_TEMPLATES.update({
+    'Canford BNC panel 12-way, 37.55 mm (48-4751, 48-4791)':     _canford_x(101, 12, 9.8, 413 / 11, '48-4751 (1x12), 48-4791 (2x12)'),
+    f'{_BNC} panel 16-way, 27.53 mm (48-4741)':                  _canford_x(102, 16, 9.8, 27.53, '48-4741, 48-4792', 2),
+    f'{_BNC} panel 20-way, 21.74 mm (48-4742)':                  _canford_x(103, 20, 9.8, 21.74, '48-4742, 48-4793', 2),
+    f'{_BNC} panel 24-way, 17.96 mm (48-4014)':                  _canford_x(104, 24, 9.8, 413 / 23, '48-4006 (1x24), 48-4014 (2x24)', 2),
+    'Canford BNC 12G panel 1U 2x24, 18.13 mm (48-4743)':         _canford_x(163, 24, 7.8, 18.1304, '48-4743', 2),
+    'Canford BNC 12G panel 2U angled 2x24, 18.05 mm (48-4794)':  _canford_x(164, 24, 8.775, 18.0547, '48-4794', 2),
+    'Canford DIN 1.0/2.3 / Micro BNC panel 1U 2x32 (48-3106)':   _canford_x(177, 32, 9.8, 13.325, '48-3106, 48-3126', 2),
+    'Canford DIN 1.0/2.3 / Micro BNC panel 1U 2x48 (48-3108)':   _canford_x(178, 48, 4.095, 9.03, '48-3108, 48-3128', 2),
+    'Canford microMUSA 12G UHD 1U 2x48 (48-4511)':               _canford_x(180, 48, 7.97, 9.11, '48-4511', 2, strip=(444.1, 5.0)),
+    'Canford B-Gauge jackfield 1U 2x24 mono-pitch (45-4220)':    _canford_x(140, 24, 24.48, 16.68, '45-4220', 2, 'Audio', (432.6, 5.0)),
+    'Canford B-Gauge jackfield 1U 2x26 mono-pitch (45-4230)':    _canford_x(141, 26, 7.8, 16.68, '45-4230', 2, 'Audio', (432.6, 5.0)),
+    'Canford MUSA 3G HD 1U 2x26 (48-4320/4321)':                 _canford_x(141, 26, 7.8, 16.68, '48-4321', 2, strip=(432.6, 5.0)),
+    'Canford XLR / universal panel 16-way, 27 mm (45-3300)':     _canford_x(114, 16, 13.8, 27.0, '45-3300', cat='Audio'),
+    'Canford universal connection panel 8-way (45-3355)':        _canford_x(112, 8, 13.8, 405 / 7, '45-3355', cat='Audio'),
+    'Canford universal connection panel 12-way (45-3365)':       _canford_x(113, 12, 13.8, 405 / 11, '45-3365', cat='Audio'),
+    'Canford universal connection panel, half rack 7-way (45-3370)': _canford_x(115, 7, 14.5, 27.0, '45-3370', cat='Audio', strip=(191.0, 8.0)),
+    'Canford RJ45 PRO patch panel 1x8 (45-3440)':                _canford_x(158, 8, 80.0, 17.4, '45-3440', cat=_ND, mid=168.2),
+    'Canford RJ45 PRO patch panel 1x16 (45-3444)':               _canford_x(159, 16, 45.2, 17.4, '45-3444', cat=_ND, mid=98.6),
+    'Canford RJ45 PRO patch panel 1x24 (45-3448)':               _canford_x(160, 24, 10.4, 17.4, '45-3448', cat=_ND, mid=29.0),
+    'Canford Ethercon termination panel 1x8 (46-551)':           _canford_x(167, 8, 121.8, 27.0, '46-551', cat=_ND),
+    'Canford Keystone connection panel 1x8 (44-3795)':           _canford_x(128, 8, 18.55, 56.5, '44-3795', cat=_ND),
+    'Canford Keystone connection panel 1x16 (44-3793)':          _canford_x(129, 16, 17.55, 26.5, '44-3793', cat=_ND),
+    'Canford Keystone connection panel 1x24 (44-3791)':          _canford_x(130, 24, 9.3, 18.0, '44-3791', cat=_ND),
+    'Canford opticalCON panel 8-way (46-3480)':                  _canford_x(184, 8, 23.8, 55.0, '46-3480', cat=_ND),
+    'Canford opticalCON panel 12-way (46-3481)':                 _canford_x(185, 12, 23.8, 35.0, '46-3481', cat=_ND),
+    'Canford opticalCON / fibre panel 16-way, 26.5 mm (46-3482)': _canford_x(122, 16, 17.55, 26.5, '46-3482', cat=_ND),
+    'Canford fibre panel LC duplex 20-way (46-3671)':            _canford_x(123, 20, 16.8, 21.0, '46-3671', cat=_ND),
+    'Canford fibre panel LC duplex 24-way (46-3674)':            _canford_x(124, 24, 17.925, 17.25, '46-3674', cat=_ND),
+    'Canford fibre panel SC simplex 16-way (46-3587)':           _canford_x(126, 16, 17.925, 26.45, '46-3587', cat=_ND,
+        note='Printed values used; some lines in the drawing are up to 0.25 mm off them. '),
+    'Canford fibre panel ST 20-way (46-3511)':                   _canford_x(127, 20, 17.925, 396.75 / 19, '46-3511 (1x20), 46-3531 (2x20)', cat=_ND),
+    'Canford tailboard panel 2U 2-way (47-9165)':                _canford_x(105, 2, 123.3, 186.0, '47-9165'),
+    'Canford tailboard panel 2U 4-way (47-8586)':                _canford_x(107, 4, 30.3, 124.0, '47-8586, 47-9166'),
+    'Canford tailboard panel 2U 5-way (47-8587)':                _canford_x(108, 5, 30.3, 93.0, '47-8587'),
+    'Canford tailboard panel 2U 6-way (47-8588)':                _canford_x(109, 6, 30.3, 74.4, '47-8588, 47-9167'),
+    'Canford tailboard panel 2U 7-way (47-8589)':                _canford_x(110, 7, 30.3, 62.0, '47-8589'),
+    'Canford tailboard panel 2U 8-way (47-9551)':                _canford_x(111, 8, 30.3, 372 / 7, '47-9551'),
+    'Canford DVI feedthrough panel 1U 4-way (45-3521)':          _canford_x(165, 4, 34.3, 364 / 3, '45-3521'),
+    'Canford DVI feedthrough panel 1U 6-way (45-3524)':          _canford_x(166, 6, 34.3, 72.8, '45-3524'),
+})
+
 # ✅ MOSSES & MITCHELL jackfields read from Canford's DWG strip templates (added V9.13, 23-12-2026)
 # Source: 9cMMslidein.zip, 9dMMsnapon.zip and 1bbgauge.zip on canford.co.uk (Resources of the 45-xxx product pages).
 #   strip = dimensioned outline; jack centres = lines on layer "TEXT CENTRES", the same in all three files and centred on the strip.
@@ -1307,13 +1370,13 @@ class FineTuneDialog(QDialog):
         layout.addWidget(self.sketch_widget)
 
         form = QFormLayout()
-        self.w_spin = QDoubleSpinBox(); self.w_spin.setRange(2.0, 50.0); self.w_spin.setValue(w_val)
+        self.w_spin = QDoubleSpinBox(); self.w_spin.setRange(2.0, 200.0); self.w_spin.setValue(w_val)
         self.h_spin = QDoubleSpinBox(); self.h_spin.setRange(2.0, 40.0); self.h_spin.setValue(h_val)
-        self.p_spin = QDoubleSpinBox(); self.p_spin.setRange(2.0, 50.0); self.p_spin.setValue(p_val)
+        self.p_spin = QDoubleSpinBox(); self.p_spin.setRange(2.0, 200.0); self.p_spin.setValue(p_val)
         self.g_spin = QDoubleSpinBox(); self.g_spin.setRange(0.0, 100.0); self.g_spin.setValue(g_val)
-        self.m_spin = QDoubleSpinBox(); self.m_spin.setRange(-50.0, 50.0); self.m_spin.setValue(m_val)
+        self.m_spin = QDoubleSpinBox(); self.m_spin.setRange(-100.0, 200.0); self.m_spin.setValue(m_val)
         self.m_spin.setToolTip(MARGIN_TIP)
-        self.r_spin = QDoubleSpinBox(); self.r_spin.setRange(-50.0, 50.0); self.r_spin.setValue(r_val)
+        self.r_spin = QDoubleSpinBox(); self.r_spin.setRange(-100.0, 200.0); self.r_spin.setValue(r_val)
         self.r_spin.setToolTip(MARGIN_TIP); link_margins(self.m_spin, self.r_spin)
         if jack_x:                                     # positions come from the manufacturer's list, not from a pitch
             for s in (self.p_spin, self.g_spin, self.m_spin, self.r_spin):
@@ -1365,6 +1428,8 @@ class FineTuneDialog(QDialog):
         super().accept()
 
     def changed(self):
+        if self.jack_x:                                # only width and height can be edited; the other fields are rounded displays
+            return any(abs(a - b) > 0.0051 for a, b in zip((self.w_spin.value(), self.h_spin.value()), self._orig))
         return any(abs(a - b) > 0.0049 for a, b in zip((*self.get_values(), self.r_spin.value()), self._orig))
 
     def result_confidence(self):

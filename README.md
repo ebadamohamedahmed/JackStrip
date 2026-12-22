@@ -3,7 +3,7 @@
 </p>
 
 <p align="center"><b>Design and print patchbay designation strips that line up with the jacks — at true size.</b><br>
-PRO · V9.13 · Ebada Broadcast Edition · Windows</p>
+PRO · V9.14 · Ebada Broadcast Edition · Windows</p>
 
 <p align="center">
   <a href="https://github.com/ebadamohamedahmed/JackStrip/releases/latest"><b>⬇ Download for Windows</b></a> ·
@@ -33,7 +33,7 @@ Built for broadcast work: OB vans, MCRs and studio jackfields.
 **Windows may show "Windows protected your PC".** The EXE is not code-signed, so SmartScreen does not know its publisher.
 Download it only from the releases page above and compare its SHA-256 with the `.sha256` file next to it:
 ```powershell
-Get-FileHash .\JackStrip_V9.13.exe
+Get-FileHash .\JackStrip_V9.14.exe
 ```
 If the two values are the same, choose **More info → Run anyway**. If they differ, delete the file. You can also
 [run it from source](#run-from-source).
@@ -47,7 +47,7 @@ If the two values are the same, choose **More info → Run anyway**. If they dif
   calibration line is printed on every page; long panels are split into left/right halves that each fit
   their own cut line.
 - **Templates** — factory templates (TT/Bantam, BNC, Mini-WECO, 12G) plus your own custom panels;
-  **88 models with manufacturer dimensions** — Canare patchbays and jack panels, Canford MUSA 3G HD, Mosses & Mitchell B-gauge / bantam, Bittree TT / Mini-WECo / keystone, Neutrik / Rean, AVP (see below), plus Neutrik NYS-SPP-L1 and Switchcraft StudioPatch 9625 measured on the makers' drawings.
+  **126 models with manufacturer dimensions** — Canare patchbays and jack panels, Canford MUSA, BNC, XLR, RJ45, fibre and tailboard panels, Mosses & Mitchell B-gauge / bantam, Bittree TT / Mini-WECo / keystone, Neutrik / Rean, AVP (see below), plus Neutrik NYS-SPP-L1 and Switchcraft StudioPatch 9625 measured on the makers' drawings.
 - **Template library kept next to the program** — your custom templates are found however the app is started
   (double-clicked project, shortcut, other folder); the previous library is kept as `.bak` on every save.
 - **Editing** — per-label text, font, size (auto-fit or points), bold/italic, top colour bar, one- or
@@ -119,10 +119,57 @@ Read from Canford's own DWG designation-strip templates (strip outline, jack-cen
 negative (−8.7 mm) and the labels are 20.1 mm wide, keeping the end labels on the strip.
 
 
-Not added on purpose: Canford 1U 2x26 (26 × 16.68 mm = 433.7 mm does not fit its 432 mm strip, so the published
-pitch is ambiguous for that panel), Canford 3U 4x24 (strip count not published), Canare 32MD-ST-4U
+Not added on purpose: Canford 3U 4x24 (strip count not published), Canare 32MD-ST-4U
 (32 × 13.5 mm exceeds its 431.8 mm strip). ADC does not publish
 designation-strip dimensions in text form, so it is not included yet — measure yours and save it as 📏 Measured.
+
+### Canford termination, connection and tailboard panels
+Read from the DWG strip templates linked on Canford's product pages: strip outline, jack-centre lines and the printed pitch. One template
+serves many products; the code is an example. The drawings show one strip: a panel with more rows than listed needs another bay.
+
+| Model in JackStrip | Jacks/row | Rows | Pitch (mm) | First jack (mm) | Strip (mm) | Canford template |
+|---|---|---|---|---|---|---|
+| Canford BNC panel 12-way, 37.55 mm (48-4751, 48-4791) | 12 | 1 | 37.545 | 9.8 | 432.6 × 8 | 101 |
+| Canford BNC / DIN 1.0/2.3 / Micro BNC panel 16-way, 27.53 mm (48-4741) | 16 | 2 | 27.53 | 9.8 | 432.6 × 8 | 102 |
+| Canford BNC / DIN 1.0/2.3 / Micro BNC panel 20-way, 21.74 mm (48-4742) | 20 | 2 | 21.74 | 9.8 | 432.6 × 8 | 103 |
+| Canford BNC / DIN 1.0/2.3 / Micro BNC panel 24-way, 17.96 mm (48-4014) | 24 | 2 | 17.957 | 9.8 | 432.6 × 8 | 104 |
+| Canford BNC 12G panel 1U 2x24, 18.13 mm (48-4743) | 24 | 2 | 18.13 | 7.8 | 432.6 × 8 | 163 |
+| Canford BNC 12G panel 2U angled 2x24, 18.05 mm (48-4794) | 24 | 2 | 18.055 | 8.775 | 432.6 × 8 | 164 |
+| Canford DIN 1.0/2.3 / Micro BNC panel 1U 2x32 (48-3106) | 32 | 2 | 13.325 | 9.8 | 432.6 × 8 | 177 |
+| Canford DIN 1.0/2.3 / Micro BNC panel 1U 2x48 (48-3108) | 48 | 2 | 9.03 | 4.095 | 432.6 × 8 | 178 |
+| Canford microMUSA 12G UHD 1U 2x48 (48-4511) | 48 | 2 | 9.11 | 7.97 | 444.1 × 5 | 180 |
+| Canford B-Gauge jackfield 1U 2x24 mono-pitch (45-4220) | 24 | 2 | 16.68 | 24.48 | 432.6 × 5 | 140 |
+| Canford B-Gauge jackfield 1U 2x26 mono-pitch (45-4230) | 26 | 2 | 16.68 | 7.8 | 432.6 × 5 | 141 |
+| Canford MUSA 3G HD 1U 2x26 (48-4320/4321) | 26 | 2 | 16.68 | 7.8 | 432.6 × 5 | 141 |
+| Canford XLR / universal panel 16-way, 27 mm (45-3300) | 16 | 1 | 27 | 13.8 | 432.6 × 8 | 114 |
+| Canford universal connection panel 8-way (45-3355) | 8 | 1 | 57.857 | 13.8 | 432.6 × 8 | 112 |
+| Canford universal connection panel 12-way (45-3365) | 12 | 1 | 36.818 | 13.8 | 432.6 × 8 | 113 |
+| Canford universal connection panel, half rack 7-way (45-3370) | 7 | 1 | 27 | 14.5 | 191 × 8 | 115 |
+| Canford RJ45 PRO patch panel 1x8 (45-3440) | 8 | 1 | 17.4 (middle 168.2) | 80 | 432.6 × 8 | 158 |
+| Canford RJ45 PRO patch panel 1x16 (45-3444) | 16 | 1 | 17.4 (middle 98.6) | 45.2 | 432.6 × 8 | 159 |
+| Canford RJ45 PRO patch panel 1x24 (45-3448) | 24 | 1 | 17.4 (middle 29) | 10.4 | 432.6 × 8 | 160 |
+| Canford Ethercon termination panel 1x8 (46-551) | 8 | 1 | 27 | 121.8 | 432.6 × 8 | 167 |
+| Canford Keystone connection panel 1x8 (44-3795) | 8 | 1 | 56.5 | 18.55 | 432.6 × 8 | 128 |
+| Canford Keystone connection panel 1x16 (44-3793) | 16 | 1 | 26.5 | 17.55 | 432.6 × 8 | 129 |
+| Canford Keystone connection panel 1x24 (44-3791) | 24 | 1 | 18 | 9.3 | 432.6 × 8 | 130 |
+| Canford opticalCON panel 8-way (46-3480) | 8 | 1 | 55 | 23.8 | 432.6 × 8 | 184 |
+| Canford opticalCON panel 12-way (46-3481) | 12 | 1 | 35 | 23.8 | 432.6 × 8 | 185 |
+| Canford opticalCON / fibre panel 16-way, 26.5 mm (46-3482) | 16 | 1 | 26.5 | 17.55 | 432.6 × 8 | 122 |
+| Canford fibre panel LC duplex 20-way (46-3671) | 20 | 1 | 21 | 16.8 | 432.6 × 8 | 123 |
+| Canford fibre panel LC duplex 24-way (46-3674) | 24 | 1 | 17.25 | 17.925 | 432.6 × 8 | 124 |
+| Canford fibre panel SC simplex 16-way (46-3587) | 16 | 1 | 26.45 | 17.925 | 432.6 × 8 | 126 |
+| Canford fibre panel ST 20-way (46-3511) | 20 | 1 | 20.882 | 17.925 | 432.6 × 8 | 127 |
+| Canford tailboard panel 2U 2-way (47-9165) | 2 | 1 | 186 | 123.3 | 432.6 × 8 | 105 |
+| Canford tailboard panel 2U 4-way (47-8586) | 4 | 1 | 124 | 30.3 | 432.6 × 8 | 107 |
+| Canford tailboard panel 2U 5-way (47-8587) | 5 | 1 | 93 | 30.3 | 432.6 × 8 | 108 |
+| Canford tailboard panel 2U 6-way (47-8588) | 6 | 1 | 74.4 | 30.3 | 432.6 × 8 | 109 |
+| Canford tailboard panel 2U 7-way (47-8589) | 7 | 1 | 62 | 30.3 | 432.6 × 8 | 110 |
+| Canford tailboard panel 2U 8-way (47-9551) | 8 | 1 | 53.143 | 30.3 | 432.6 × 8 | 111 |
+| Canford DVI feedthrough panel 1U 4-way (45-3521) | 4 | 1 | 121.333 | 34.3 | 432.6 × 8 | 165 |
+| Canford DVI feedthrough panel 1U 6-way (45-3524) | 6 | 1 | 72.8 | 34.3 | 432.6 × 8 | 166 |
+
+Not added: template 153 (bantam stereo 45-4160: the group gap is 12.3 mm in the drawing but 12.1 mm on the web page) and 106 (3-way
+tailboard, 186 mm pitch: half of the strip is too long for A4).
 
 ### Mosses & Mitchell
 Read from the DWG strip templates that Canford publishes for these jackfields (`9cMMslidein`, `9dMMsnapon`, `1bbgauge` on the 45-xxx
@@ -243,12 +290,12 @@ or double-click `run_from_source.bat`.
 build_exe.bat
 ```
 
-Produces `dist\JackStrip_V9.13.exe` (PyInstaller, single file, icon and splash from `assets/`).
+Produces `dist\JackStrip_V9.14.exe` (PyInstaller, single file, icon and splash from `assets/`).
 If the bootloader splash can't be built on your Python, the script rebuilds without it automatically.
 
-**Two editions, one source.** `build_exe.bat` builds the public edition: named panels only (93 models). To build a private edition
+**Two editions, one source.** `build_exe.bat` builds the public edition: named panels only (131 models). To build a private edition
 with your own panels built in, put them in a JSON file (same fields as in `main.py`) outside the repository and run
-`build_local.bat "C:\path\local_templates.json"`; the result is `dist\JackStrip_V9.13_LOCAL.exe`. Do not publish that EXE.
+`build_local.bat "C:\path\local_templates.json"`; the result is `dist\JackStrip_V9.14_LOCAL.exe`. Do not publish that EXE.
 
 ## Tests
 ```bat
@@ -300,7 +347,7 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 - **معايرة الطابعة:** صفحة مسطرة 200×150 مم، تقيسها وتُدخل القياس، فتُصحَّح كل طباعة لاحقة على نفس الطابعة.
 - **درجة الثقة لكل قالب:** ✅ بيانات المصنّع · 📏 مقاس (مع المصدر) · ⚠️ تقديري · ✏️ معدّل، مع تحذير قبل طباعة أبعاد غير مؤكدة.
 - **طباعة دقيقة:** الخانات تتبع خطوة الجاكات الفعلية والفجوة الوسطى والهوامش، مع خط معايرة 10 سم في كل صفحة.
-- **قوالب موثّقة:** 88 موديلاً بأبعاد من الشركة المصنّعة أو من قوالب Canford الرسمية (Canare و Canford MUSA و Mosses & Mitchell و Bittree و Neutrik / Rean و AVP)، إضافة إلى قوالبك الخاصة.
+- **قوالب موثّقة:** 126 موديلاً بأبعاد من الشركة المصنّعة أو من قوالب Canford الرسمية (Canare ولوحات Canford من نوع MUSA وBNC وXLR وRJ45 وFibre وTailboard و Mosses & Mitchell و Bittree و Neutrik / Rean و AVP)، إضافة إلى قوالبك الخاصة.
 - **مكتبة القوالب بجانب البرنامج:** تظهر قوالبك مهما كانت طريقة فتح البرنامج، مع نسخة احتياطية `.bak` عند كل حفظ.
 - **تحرير سهل:** نص وخط ولون ودمج وتقسيم لكل ملصق، حتى 20 لوحة في المشروع الواحد.
 - **Excel:** تصدير واستيراد كامل للبيانات.
@@ -309,7 +356,7 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 **للتشغيل من الكود:** `pip install -r requirements.txt` ثم `python main.py`
 **لبناء ملف EXE:** شغّل `build_exe.bat`، وسيظهر الملف في مجلد `dist`.
 
-**نسختان من كود واحد:** ينتج `build_exe.bat` النسخة العامة، وفيها لوحات معروفة الشركة والموديل فقط (93 موديلاً). ولنسخة خاصة بقوالبك شغّل `build_local.bat "مسار ملف local_templates.json"`، فينتج `JackStrip_V9.13_LOCAL.exe`. لا تنشر هذه النسخة.
+**نسختان من كود واحد:** ينتج `build_exe.bat` النسخة العامة، وفيها لوحات معروفة الشركة والموديل فقط (131 موديلاً). ولنسخة خاصة بقوالبك شغّل `build_local.bat "مسار ملف local_templates.json"`، فينتج `JackStrip_V9.14_LOCAL.exe`. لا تنشر هذه النسخة.
 **الترخيص:** MIT — مجاني للاستخدام والتعديل والتوزيع (حتى تجارياً) بشرط إبقاء نص الترخيص واسم صاحب الحقوق. انظر `LICENSE` و `THIRD_PARTY_NOTICES.md`.
 **عند الطباعة:** اختر Actual size / 100% وليس Fit to page، ثم قِس خط المعايرة.
 **حجم الورق:** اختر A4 أو A3 بجانب زر الطباعة (بالعرض دائماً، ويُحفظ الاختيار). على **A3** تُطبع شرائط 19 إنش الكاملة (420–444 مم) **قطعة واحدة مائلة** (حوالي 22–31°) بطولها الحقيقي، لوحة واحدة في الصفحة — قُصّ على الخط المتقطع. على **A4** تُطبع الشرائط الأعرض من ~280 مم على نصفين (يسار / يمين).
