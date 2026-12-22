@@ -25,7 +25,7 @@ Built for broadcast work: OB vans, MCRs and studio jackfields.
   calibration line is printed on every page; long panels are split into left/right halves that each fit
   their own cut line.
 - **Templates** — factory templates (TT/Bantam, BNC, Mini-WECO, 12G) plus your own custom panels;
-  **48 models with manufacturer dimensions** — Canare patchbays and jack panels, Canford MUSA 3G HD, Bittree TT / Mini-WECo / keystone, Neutrik / Rean (see below).
+  **54 models with manufacturer dimensions** — Canare patchbays and jack panels, Canford MUSA 3G HD, Bittree TT / Mini-WECo / keystone, Neutrik / Rean (see below).
 - **Template library kept next to the program** — your custom templates are found however the app is started
   (double-clicked project, shortcut, other folder); the previous library is kept as `.bak` on every save.
 - **Editing** — per-label text, font, size (auto-fit or points), bold/italic, top colour bar, one- or
@@ -139,7 +139,19 @@ inferred. The data is old — compare a printed strip with your panel before lab
 | Neutrik / Rean RPM48 2x24 | 24 | 2 | 18.0 | 444 × 4.3 | RPM48 Re'an.ppd |
 | Neutrik NPPA-TT-32 2x16 | 16 | 2 | 27.0 | 444 × 9.1 | NPPA-TT-32.ppd |
 
-Not added yet: XPM96, NPP-TB, NPP-TT, MA96 (jack pitch not constant), NPPA-TT and NYS-SPP (jacks not centred on the strip).
+**Irregular panels** — JackStrip stores the position of every jack, so the space before the first jack, in the middle and
+between groups is printed as it is on the panel:
+
+| Model in JackStrip | Jacks/row | Jack distances (mm) | First / last jack from strip ends (mm) | Strip (mm) | Neutrik file |
+|---|---|---|---|---|---|
+| Neutrik NPPA-TT 2x48 | 48 | 7.9 / 9.3, middle 17.7 | 16.83 / 15.27 | 444 × 9.1 | NPPA-TT.ppd |
+| Neutrik / Rean XPM96 2x48 | 48 | 8.0 / 9.3, middle 17.0 | 2.2 / 2.2 ³ | 418 × 6.8 | XPM96 Re'an.ppd |
+| Neutrik NPP-TT 2x48 | 48 | 7.9 / 9.4 / 10.4, middle 11.8 | 2.93 / 2.9 ³ | 420 × 5.3 | NPP-TT.ppd |
+| Neutrik NPP-TB 2x24 | 24 | 17.3 / 18.3, middle 19.6 | 6.9 / 6.9 ³ | 420 × 5.3 | NPP-TB.ppd |
+| Neutrik / Rean MA96 2x48 | 48 | 8.0 / 9.0, 12.0 between groups of 8 | 15.03 / 15.0 | 444 × 9.0 | MA96 Re'an.ppd |
+| Neutrik / Rean NYS-SPP 2x24 (China) | 24 | 18.0 – 18.1 | 11.64 / 17.4 | 444 × 5.5 | NYS-SPP China.ppd |
+
+³ The end jacks sit closer to the strip ends than half a label, so the first and last labels are cut at the strip end.
 
 ## Run from source
 ```bat
@@ -194,7 +206,7 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 - **معايرة الطابعة:** صفحة مسطرة 200×150 مم، تقيسها وتُدخل القياس، فتُصحَّح كل طباعة لاحقة على نفس الطابعة.
 - **درجة الثقة لكل قالب:** ✅ بيانات المصنّع · 📏 مقاس (مع المصدر) · ⚠️ تقديري · ✏️ معدّل، مع تحذير قبل طباعة أبعاد غير مؤكدة.
 - **طباعة دقيقة:** الخانات تتبع خطوة الجاكات الفعلية والفجوة الوسطى والهوامش، مع خط معايرة 10 سم في كل صفحة.
-- **قوالب موثّقة:** 48 موديلاً بأبعاد من الشركة المصنّعة (Canare و Canford MUSA و Bittree و Neutrik / Rean)، إضافة إلى قوالبك الخاصة.
+- **قوالب موثّقة:** 54 موديلاً بأبعاد من الشركة المصنّعة (Canare و Canford MUSA و Bittree و Neutrik / Rean)، إضافة إلى قوالبك الخاصة.
 - **مكتبة القوالب بجانب البرنامج:** تظهر قوالبك مهما كانت طريقة فتح البرنامج، مع نسخة احتياطية `.bak` عند كل حفظ.
 - **تحرير سهل:** نص وخط ولون ودمج وتقسيم لكل ملصق، حتى 20 لوحة في المشروع الواحد.
 - **Excel:** تصدير واستيراد كامل للبيانات.

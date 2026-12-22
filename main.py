@@ -764,8 +764,7 @@ _x['source'] = _x['source'].replace('label_width=pitch', 'label_width=20.5 mm (<
 #         the field names are inferred from the values, which are consistent across all 10 files.
 # Read from the file : ports, rows (2 strip Y values), spacing (every jack gap identical), total_length, label_height.
 # Derived, not in the file: label_width = pitch; side_margin = (strip - N x pitch) / 2 (= first jack centre - pitch / 2).
-# Not added: XPM96, NPP-TB (0.36 / 0.40 mm off a constant pitch), NPP-TT, MA96 (irregular), NPPA-TT, NYS-SPP (jacks not
-#         centred on the strip). They need per-jack positions or separate left / right margins.
+# 3105g0301.ppd is byte-identical to NPPA-TT.ppd, so 10 files = 9 panels.
 def _neutrik(ch, pitch, strip_w, strip_h, ppd):
     return {'ports': ch, 'rows': 2, 'category': 'Audio', 'label_width': pitch, 'label_height': strip_h, 'spacing': pitch,
             'total_length': strip_w, 'center_gap': 0.0, 'side_margin': round((strip_w - ch * pitch) / 2, 4),
@@ -774,10 +773,55 @@ def _neutrik(ch, pitch, strip_w, strip_h, ppd):
                        f'label_width=pitch and side_margin=(strip-N*pitch)/2 are derived.'),
             'verified': True}
 
+# Irregular panels: every jack centre is taken from the file ("jack_x", mm from the strip's left end), so spaces before the
+# first jack, in the middle or between groups are exact. label_width = smallest jack-to-jack distance (labels centred on
+# their jacks, never overlapping; an end label is cut at the strip end). spacing = the same value (nominal).
+def _neutrik_x(jacks, strip_w, strip_h, ppd, gap=0.0):
+    lw = round(min(b - a for a, b in zip(jacks, jacks[1:])), 2)
+    return {'ports': len(jacks), 'rows': 2, 'category': 'Audio', 'label_width': lw, 'label_height': strip_h, 'spacing': lw,
+            'total_length': strip_w, 'center_gap': gap, 'side_margin': round(jacks[0] - lw / 2, 3),
+            'right_margin': round(strip_w - jacks[-1] - lw / 2, 3), 'jack_x': list(jacks),
+            'source': (f'Neutrik Patchlabel 1.0 (1999-2000), panel definition file "{ppd}": {len(jacks)} jack positions per row read '
+                       f'from the file, strip {strip_w:g} x {strip_h:g} mm. Old data - check against your panel. '
+                       f'label_width=smallest jack distance is derived.'),
+            'verified': True}
+
+def _steps(first, *gaps):
+    """Jack centres from the first centre and the jack-to-jack distances."""
+    x = [first]
+    for g in gaps: x.append(round(x[-1] + g, 2))
+    return x
+
 VERIFIED_TEMPLATES.update({
     'Neutrik / Rean LA48-70 2x24':  _neutrik(24, 17.8, 444.0, 7.6, "LA48-70 Re'an.ppd"),
     'Neutrik / Rean RPM48 2x24':    _neutrik(24, 18.0, 444.0, 4.3, "RPM48 Re'an.ppd"),
     'Neutrik NPPA-TT-32 2x16':      _neutrik(16, 27.0, 444.0, 9.1, 'NPPA-TT-32.ppd'),
+    # pairs 8.0 / 9.3 mm, 17.0 mm across the middle
+    'Neutrik / Rean XPM96 2x48':
+        _neutrik_x(_steps(2.2, *([8.0, 9.3] * 11 + [8.0, 17.0] + [8.0, 9.3] * 11 + [8.0])), 418.0, 6.8, "XPM96 Re'an.ppd", 7.7),
+    # pairs 7.9 / 9.3 mm, 17.7 mm across the middle, 16.83 mm before the first jack / 15.27 mm after the last
+    'Neutrik NPPA-TT 2x48':
+        _neutrik_x(_steps(16.83, *([7.9, 9.3] * 11 + [7.9, 17.7] + [7.9, 9.3] * 11 + [7.9])), 444.0, 9.1, 'NPPA-TT.ppd', 8.4),
+    # groups of 3 jacks, 19.6 mm across the middle
+    'Neutrik NPP-TB 2x24':
+        _neutrik_x(_steps(6.9, *([17.3, 17.3, 18.3] * 3 + [17.3, 17.3, 19.6] + [17.3, 17.3, 18.3] * 3 + [17.3, 17.3])),
+                   420.0, 5.3, 'NPP-TB.ppd'),
+    # groups of 3 pairs
+    'Neutrik NPP-TT 2x48':
+        _neutrik_x([2.93, 10.83, 20.23, 28.13, 37.53, 45.43, 55.83, 63.73, 73.1, 81.0, 90.4, 98.3, 108.7, 116.6, 126.0, 133.9,
+                    143.3, 151.2, 161.6, 169.5, 178.9, 186.8, 196.2, 204.1, 215.9, 223.8, 233.2, 241.1, 250.5, 258.4, 268.8,
+                    276.7, 286.1, 294.0, 303.4, 311.3, 321.7, 329.6, 339.0, 346.9, 356.3, 364.2, 374.6, 382.5, 391.9, 399.8,
+                    409.2, 417.1], 420.0, 5.3, 'NPP-TT.ppd'),
+    # groups of 8 jacks, 12 mm between the groups
+    'Neutrik / Rean MA96 2x48':
+        _neutrik_x([15.03, 22.97, 32.03, 39.97, 49.03, 56.97, 66.03, 73.97, 86.0, 94.0, 103.0, 111.0, 120.0, 128.0, 137.0, 145.0,
+                    157.0, 165.0, 174.0, 182.0, 191.0, 199.0, 208.0, 216.0, 228.0, 236.0, 245.0, 253.0, 262.0, 270.0, 279.0,
+                    287.0, 299.0, 307.0, 316.0, 324.0, 333.0, 341.0, 350.0, 358.0, 370.0, 378.0, 387.0, 395.0, 404.0, 412.0,
+                    421.0, 429.0], 444.0, 9.0, "MA96 Re'an.ppd"),
+    # 11.64 mm before the first jack, 17.4 mm after the last
+    'Neutrik / Rean NYS-SPP 2x24 (China)':
+        _neutrik_x([11.64, 29.68, 47.72, 65.76, 83.8, 101.8, 119.9, 137.9, 156.0, 174.0, 192.0, 210.1, 228.1, 246.2, 264.2, 282.2,
+                    300.3, 318.3, 336.4, 354.4, 372.4, 390.5, 408.5, 426.6], 444.0, 5.5, 'NYS-SPP China.ppd'),
 })
 # 📏 Original factory templates: the author states these are real-world dimensions, not estimates.
 _ORIGINAL_SRC = 'Original JackStrip factory template — real-world dimensions per author (not manufacturer-published).'
@@ -817,6 +861,11 @@ def derive_confidence(c, library):
     """For projects/Excel files without a stored level: compare the bay with its library template."""
     t = library.get(c.panel_model)
     if not t: return 'estimated', ''
+    tjx = clean_jack_x(t.get('jack_x'), safe_int(t.get('ports'), 0), safe_float(t.get('total_length'), 0.0))
+    if (tjx is None) != (c.jack_x is None): return 'modified', ''
+    if tjx and (any(abs(a - b) > 0.005 for a, b in zip(tjx, c.jack_x)) or abs(c.total_length - t['total_length']) > 0.005):
+        return 'modified', ''
+    if abs(c.right_margin - safe_float(t.get('right_margin'), t.get('side_margin', -999))) >= 0.005: return 'modified', ''
     same = all(abs(float(getattr(c, a)) - float(t.get(k, -999))) < 0.005 for k, a in _DIM_KEYS) \
         and int(t.get('ports', -1)) == int(c.ports_count) and int(t.get('rows', 2)) == int(c.rows_count)
     return (template_confidence(t), t.get('source', '')) if same else ('modified', '')
@@ -938,6 +987,15 @@ def safe_float(v, default):
     try: return float(v)
     except (TypeError, ValueError): return default
 
+def clean_jack_x(v, ports, total):
+    """Validated jack centres (mm from the strip's left end) or None. Accepts a list or "1.2; 3.4; …" text (Excel)."""
+    if isinstance(v, str): v = [p for p in v.replace(',', '.').split(';') if p.strip()]
+    if not isinstance(v, (list, tuple)) or not v or len(v) != ports: return None
+    try: x = [float(p) for p in v]
+    except (TypeError, ValueError): return None
+    if not all(math.isfinite(p) for p in x) or not (0 <= x[0] and x[-1] <= total): return None
+    return x if all(b - a > 0.5 for a, b in zip(x, x[1:])) else None
+
 def safe_str(v, default=''):
     if _is_blank(v): return default
     return str(v)
@@ -1006,6 +1064,14 @@ MARGIN_TIP = ('Side margin = strip end → edge of the first jack cell (cell wid
               'Negative when the end jacks sit closer to the strip ends than half a pitch (e.g. D-sub, XLR panels):\n'
               'then make the label width narrower so the end labels stay on the strip.')
 
+def link_margins(left, right):
+    """Right margin follows the left one until the user gives it its own value."""
+    state = {'left': left.value()}
+    def follow(v):
+        if abs(right.value() - state['left']) < 0.0049: right.setValue(v)
+        state['left'] = v
+    left.valueChanged.connect(follow)
+
 def edge_overhang(spacing, label_width, side_margin):
     """mm by which the first/last label would stick out past the strip end (0 = fits)."""
     return max(0.0, -(side_margin + (spacing - label_width) / 2))
@@ -1030,6 +1096,8 @@ class AddTemplateDialog(QDialog):
         self.g_spin = QDoubleSpinBox(); self.g_spin.setRange(0.0, 100.0); self.g_spin.setValue(15.0)
         self.m_spin = QDoubleSpinBox(); self.m_spin.setRange(-50.0, 50.0); self.m_spin.setValue(10.0)
         self.m_spin.setToolTip(MARGIN_TIP)
+        self.r_spin = QDoubleSpinBox(); self.r_spin.setRange(-50.0, 50.0); self.r_spin.setValue(10.0)
+        self.r_spin.setToolTip(MARGIN_TIP); link_margins(self.m_spin, self.r_spin)
 
         self.g_spin.valueChanged.connect(lambda val: self.sketch_widget.set_center_gap(val))
         self.sketch_widget.set_center_gap(self.g_spin.value())
@@ -1038,14 +1106,14 @@ class AddTemplateDialog(QDialog):
         form.addRow('Rows:', self.rows_spin); form.addRow('Category:', self.cat_combo)
         form.addRow('Total Span:', self.ts_spin); form.addRow('Label Width:', self.w_spin)
         form.addRow('Label Height:', self.h_spin); form.addRow('Center Gap:', self.g_spin)
-        form.addRow('Side Margins:', self.m_spin)
+        form.addRow('Left Margin (before J01):', self.m_spin); form.addRow('Right Margin:', self.r_spin)
         self.conf_combo = QComboBox()
         for lvl in ('measured', 'manufacturer', 'estimated'):
             self.conf_combo.addItem(conf_label(lvl), lvl)
         self.src_edit = QLineEdit(); self.src_edit.setPlaceholderText('e.g. "Caliper on unit #2, 18-12-2026" or datasheet URL')
         form.addRow('Data confidence:', self.conf_combo); form.addRow('Source / notes:', self.src_edit)
         layout.addLayout(form)
-        for sp in (self.ts_spin, self.w_spin, self.h_spin, self.g_spin, self.m_spin): sp.setSuffix(' mm')
+        for sp in (self.ts_spin, self.w_spin, self.h_spin, self.g_spin, self.m_spin, self.r_spin): sp.setSuffix(' mm')
         layout.setContentsMargins(16, 16, 16, 16); layout.setSpacing(12); form.setSpacing(10)
 
         btns = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
@@ -1065,15 +1133,18 @@ class AddTemplateDialog(QDialog):
         return self.name_edit.text().strip(), {
             'ports': p, 'rows': self.rows_spin.value(), 'category': self.cat_combo.currentText(),
             'label_width': self.w_spin.value(), 'label_height': self.h_spin.value(),
-            'spacing': t/p if p>0 else 8.5, 'total_length': round(t + self.g_spin.value() + (2*self.m_spin.value()), 1),
-            'center_gap': self.g_spin.value(), 'side_margin': self.m_spin.value(),
+            'spacing': t/p if p>0 else 8.5, 'total_length': round(t + self.g_spin.value() + self.m_spin.value() + self.r_spin.value(), 1),
+            'center_gap': self.g_spin.value(), 'side_margin': self.m_spin.value(), 'right_margin': self.r_spin.value(),
             'confidence': self.conf_combo.currentData(), 'source': self.src_edit.text().strip(),
             'recorded': datetime.date.today().isoformat()
         }
 
 class FineTuneDialog(QDialog):
-    def __init__(self, w_val, h_val, p_val, g_val, m_val, parent=None, confidence='estimated', source='', can_save_library=False):
+    def __init__(self, w_val, h_val, p_val, g_val, m_val, parent=None, confidence='estimated', source='', can_save_library=False,
+                 right_margin=None, jack_x=None, total=0.0):
         super().__init__(parent)
+        self.jack_x, self.total = jack_x, total
+        r_val = m_val if right_margin is None else right_margin
         self.setWindowTitle('Fine-Tune Physical Dimensions'); self.resize(400, 400)
         layout = QVBoxLayout(self)
         self.sketch_widget = ParameterSketchWidget(g_val)
@@ -1086,11 +1157,17 @@ class FineTuneDialog(QDialog):
         self.g_spin = QDoubleSpinBox(); self.g_spin.setRange(0.0, 100.0); self.g_spin.setValue(g_val)
         self.m_spin = QDoubleSpinBox(); self.m_spin.setRange(-50.0, 50.0); self.m_spin.setValue(m_val)
         self.m_spin.setToolTip(MARGIN_TIP)
+        self.r_spin = QDoubleSpinBox(); self.r_spin.setRange(-50.0, 50.0); self.r_spin.setValue(r_val)
+        self.r_spin.setToolTip(MARGIN_TIP); link_margins(self.m_spin, self.r_spin)
+        if jack_x:                                     # positions come from the manufacturer's list, not from a pitch
+            for s in (self.p_spin, self.g_spin, self.m_spin, self.r_spin):
+                s.setEnabled(False); s.setToolTip('This panel has its own position for every jack (irregular spacing),\n'
+                                                  'so pitch, gap and margins are fixed. Label width and height can be changed.')
         self.g_spin.valueChanged.connect(lambda val: self.sketch_widget.set_center_gap(val))
 
         form.addRow('Label Width:', self.w_spin); form.addRow('Label Height:', self.h_spin)
         form.addRow('Jack Pitch:', self.p_spin); form.addRow('Center Gap:', self.g_spin)
-        form.addRow('Side Margins:', self.m_spin)
+        form.addRow('Left Margin (before J01):', self.m_spin); form.addRow('Right Margin:', self.r_spin)
         self.conf_combo = QComboBox()
         for lvl in ('measured', 'estimated'):
             self.conf_combo.addItem(conf_label(lvl), lvl)
@@ -1100,9 +1177,9 @@ class FineTuneDialog(QDialog):
         self.chk_lib = QCheckBox('Also update this custom template in the library'); self.chk_lib.setEnabled(can_save_library)
         if not can_save_library: self.chk_lib.setToolTip('Factory templates are protected; changes apply to this bay only.')
         form.addRow('Data confidence:', self.conf_combo); form.addRow('Source / notes:', self.src_edit); form.addRow('', self.chk_lib)
-        self._orig = (w_val, h_val, p_val, g_val, m_val)
+        self._orig = (w_val, h_val, p_val, g_val, m_val, r_val)
         layout.addLayout(form)
-        for sp in (self.w_spin, self.h_spin, self.p_spin, self.g_spin, self.m_spin): sp.setSuffix(' mm')
+        for sp in (self.w_spin, self.h_spin, self.p_spin, self.g_spin, self.m_spin, self.r_spin): sp.setSuffix(' mm')
         layout.setContentsMargins(16, 16, 16, 16); layout.setSpacing(12); form.setSpacing(10)
 
         btns = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
@@ -1115,6 +1192,14 @@ class FineTuneDialog(QDialog):
 
     def accept(self):
         w, h, p, g, m = self.get_values()
+        if self.jack_x:
+            lim = min(b - a for a, b in zip(self.jack_x, self.jack_x[1:]))
+            if w > lim + 0.005:
+                QMessageBox.warning(self, 'Labels overlap', f'The closest jacks are {lim:.2f} mm apart. '
+                                    f'Make the label width at most {lim:.2f} mm.')
+                return
+            return super().accept()
+        m = min(m, self.r_spin.value())
         over = edge_overhang(p, w, m)
         if over > 0.005:
             QMessageBox.warning(self, 'End labels off the strip',
@@ -1124,7 +1209,7 @@ class FineTuneDialog(QDialog):
         super().accept()
 
     def changed(self):
-        return any(abs(a - b) > 0.0049 for a, b in zip(self.get_values(), self._orig))
+        return any(abs(a - b) > 0.0049 for a, b in zip((*self.get_values(), self.r_spin.value()), self._orig))
 
     def result_confidence(self):
         """Level after editing: user-confirmed measurement, untouched original, or 'modified'."""
@@ -1148,6 +1233,8 @@ class PatchPanelCanvas(QWidget):
         self.category, self.panel_model, self.bay_id = 'Audio', 'Ebada Bantam 48 TT 2x48', 'PB-01'
         self.label_width, self.label_height, self.spacing = 7.5, 8.0, 7.94
         self.total_length, self.center_gap, self.side_margin = 415.0, 12.7, 10.6
+        self.right_margin = 10.6       # differs from side_margin (= left) when the jacks are not centred on the strip
+        self.jack_x = None             # irregular panels: every jack centre in mm from the strip's left end
 
         for R in ROWS:                                  # per-port lists for every strip (96 = MAX_PORTS)
             setattr(self, f'{R}_mod', [2]*96); setattr(self, f'{R}_col', [ROW_COLORS[R]]*96)
@@ -1189,6 +1276,32 @@ class PatchPanelCanvas(QWidget):
             f.setPointSize(o_sz)
         self._font_cache[ck] = (o_sz, over)
         return f, over
+
+    def strip_mm(self):
+        """Full strip length."""
+        if self.jack_x: return self.total_length
+        return self.ports_count * self.spacing + self.center_gap + self.side_margin + self.right_margin
+
+    def jack_mm(self, idx):
+        """Centre of jack idx, mm from the strip's left end."""
+        return self.jack_x[idx] if self.jack_x else self.get_x_mm(idx) + self.spacing / 2
+
+    def label_edges(self, first, last=None):
+        """(left, right) mm of the label covering jacks first…last. Irregular panels: end labels stop at the strip end."""
+        lo = self.jack_mm(first) - self.label_width / 2
+        hi = self.jack_mm(first if last is None else last) + self.label_width / 2
+        return (max(0.0, lo), min(self.total_length, hi)) if self.jack_x else (lo, hi)
+
+    def part_mm(self, ps, pe):
+        """(offset, width) mm of the printed part with jacks ps…pe-1; offset is subtracted from full-strip positions."""
+        n = self.ports_count
+        if ps == 0 and pe == n: return 0.0, self.strip_mm()
+        if self.jack_x:                                # cut halfway between the two middle jacks: halves join exactly
+            cut = lambda i: (self.jack_x[i - 1] + self.jack_x[i]) / 2
+            a = cut(ps) if ps > 0 else 0.0; b = cut(pe) if pe < n else self.total_length
+            return a, b - a
+        # each half is a strip of its own with both margins; the centre gap only exists inside a full-width strip
+        return self.get_x_mm(ps) - self.side_margin, (pe - ps) * self.spacing + self.side_margin + self.right_margin
 
     def get_x_mm(self, idx):
         return self.side_margin + (idx * self.spacing) + (self.center_gap if self.center_gap > 0 and idx >= self.ports_count // 2 else 0)
@@ -1245,7 +1358,7 @@ class PatchPanelCanvas(QWidget):
         panel_h = {1: 120, 2: 180}.get(self.rows_count, 250)
         scale = (w - 80) / 482.6; p_x = 40
         p_y = max(44.0, (h - panel_h) / 2 - 8)
-        s_w_mm = (self.ports_count * self.spacing) + self.center_gap + (2 * self.side_margin)
+        s_w_mm = self.strip_mm()
         s_x = p_x + (((482.6 - s_w_mm) / 2) * scale)
 
         for d in self.hit.values(): d.clear()
@@ -1289,7 +1402,8 @@ class PatchPanelCanvas(QWidget):
 
         # centre gap marker
         if self.center_gap > 0:
-            gx = s_x + (self.side_margin + (self.ports_count // 2) * self.spacing + self.center_gap / 2) * scale
+            mid = self.ports_count // 2
+            gx = s_x + (self.jack_mm(mid - 1) + self.jack_mm(mid)) / 2 * scale
             painter.setPen(QPen(QColor(34, 211, 238, 80), 1, Qt.DashLine))
             painter.drawLine(QPointF(gx, p_y + 16), QPointF(gx, panel.bottom() - 6))
 
@@ -1306,18 +1420,16 @@ class PatchPanelCanvas(QWidget):
             s1, s2 = self.sel[key + '1'], self.sel[key + '2']
 
             for i in range(self.ports_count):
-                x_px = s_x + (self.get_x_mm(i) * scale)
-                j_x, j_y = x_px + ((self.spacing / 2) * scale), (b_y + 39 if r == 0 or self.rows_count == 3 else b_y - 15)
+                j_x, j_y = s_x + self.jack_mm(i) * scale, (b_y + 39 if r == 0 or self.rows_count == 3 else b_y - 15)
                 self._draw_jack(painter, j_x, j_y, self.spacing * scale)
 
             for i in range(self.ports_count):
-                x_px = s_x + (self.get_x_mm(i) * scale)
                 is2 = (mod[i] == 2)
-                sl = x_px + (((self.spacing - self.label_width) / 2) * scale)
                 for line, (txt, sp, fn, sz, bd, it), hits, sel in ((1, L1, h1, s1), (2, L2, h2, s2)):
                     if line == 2 and not is2: continue
                     if sp[i] <= 0: continue
-                    ew = (s_x + (self.get_x_mm(i + sp[i] - 1) * scale) - x_px) + (self.label_width * scale)
+                    e0, e1 = self.label_edges(i, i + sp[i] - 1)
+                    sl, ew = s_x + e0 * scale, (e1 - e0) * scale
                     if line == 1:
                         rr = QRectF(sl, b_y + 2, ew, 11.5 if is2 else 20)
                         tr = QRectF(sl, b_y + 5, ew, 8.5 if is2 else 17)
@@ -1352,9 +1464,17 @@ class PatchPanelCanvas(QWidget):
 
         # dimension read-out under the panel
         info = QFont(UI_FONT); info.setPixelSize(11); painter.setFont(info); painter.setPen(QColor('#6B7894'))
-        txt = (f'Strip {s_w_mm:.1f} mm   ·   Pitch {self.spacing:.2f} mm   ·   Label {self.label_width:g} × {self.label_height:g} mm'
-               + (f'   ·   Centre gap {self.center_gap:g} mm' if self.center_gap > 0 else '')
-               + f'   ·   Side margin {self.side_margin:g} mm')
+        if self.jack_x:
+            gaps = sorted({round(b - a, 1) for a, b in zip(self.jack_x, self.jack_x[1:])})
+            pitch = 'Jack distances ' + ' / '.join(f'{v:g}' for v in gaps[:6]) + ' mm'
+            ends = f'First jack {self.jack_x[0]:g} mm, last jack {s_w_mm - self.jack_x[-1]:.4g} mm from the strip ends'
+        else:
+            pitch = f'Pitch {self.spacing:.2f} mm'
+            ends = (f'Side margin {self.side_margin:g} mm' if abs(self.side_margin - self.right_margin) < 0.005
+                    else f'Left margin {self.side_margin:g} mm   ·   Right margin {self.right_margin:g} mm')
+        txt = (f'Strip {s_w_mm:.1f} mm   ·   {pitch}   ·   Label {self.label_width:g} × {self.label_height:g} mm'
+               + (f'   ·   Centre gap {self.center_gap:g} mm' if self.center_gap > 0 and not self.jack_x else '')
+               + f'   ·   {ends}')
         painter.drawText(QRectF(p_x, panel.bottom() + 12, panel.width(), 18), Qt.AlignLeft | Qt.AlignVCenter, txt)
         if s_w_mm > 450:
             painter.setPen(QColor('#F59E0B'))
@@ -1476,7 +1596,7 @@ class SingleBayTab(QWidget):
 
     def status_text(self):
         c = self.canvas
-        wm = (c.ports_count * c.spacing) + c.center_gap + (2 * c.side_margin)
+        wm = c.strip_mm()
         n = sum(len(v) for v in c.sel.values())
         return (f'{c.bay_id}   ·   {c.panel_model}   ·   {conf_label(c.confidence)}   ·   {c.category}   ·   {c.rows_count} × {c.ports_count} ports   ·   strip {wm:.1f} mm'
                 + (f'   ·   {n} label(s) selected' if n else ''))
@@ -1511,6 +1631,8 @@ class SingleBayTab(QWidget):
             c.category, c.label_width, c.label_height = t.get('category', 'Audio'), t.get('label_width', 8.5), t.get('label_height', 9.0)
             c.spacing, c.center_gap, c.side_margin = t.get('spacing', 8.5), t.get('center_gap', 0.0), t.get('side_margin', 5.0)
             c.total_length = t.get('total_length', 415.0)
+            c.right_margin = safe_float(t.get('right_margin'), c.side_margin)
+            c.jack_x = clean_jack_x(t.get('jack_x'), c.ports_count, c.total_length)
             c.confidence, c.conf_source = template_confidence(t), t.get('source', '')
             c.clear_selection(); c.normalize(); self.sync_toolbar(); c.update()
 
@@ -1518,16 +1640,19 @@ class SingleBayTab(QWidget):
         c = self.canvas
         custom = c.panel_model in self.library and c.panel_model not in DEFAULT_TEMPLATES
         d = FineTuneDialog(c.label_width, c.label_height, c.spacing, c.center_gap, c.side_margin, self,
-                           confidence=c.confidence, source=c.conf_source, can_save_library=custom)
+                           confidence=c.confidence, source=c.conf_source, can_save_library=custom,
+                           right_margin=c.right_margin, jack_x=c.jack_x, total=c.total_length)
         if d.exec() == QDialog.Accepted:
             w, h, p, g, m = d.get_values()
             c.label_width, c.label_height, c.spacing, c.center_gap, c.side_margin = w, h, p, g, m
-            c.total_length = round((c.ports_count * p) + g + (2 * m), 1)
+            if not c.jack_x:
+                c.right_margin = d.r_spin.value()
+                c.total_length = round((c.ports_count * p) + g + m + c.right_margin, 1)
             c.confidence, c.conf_source = d.result_confidence()
             if custom and d.chk_lib.isChecked():
                 t = self.library[c.panel_model]
                 t.update({'label_width': w, 'label_height': h, 'spacing': p, 'center_gap': g, 'side_margin': m,
-                          'total_length': c.total_length, 'confidence': c.confidence, 'source': c.conf_source,
+                          'right_margin': c.right_margin, 'total_length': c.total_length, 'confidence': c.confidence, 'source': c.conf_source,
                           'recorded': datetime.date.today().isoformat()})
                 save_library(self.library)
                 win = self.window()
@@ -1818,6 +1943,7 @@ class JackStripApp(QMainWindow):
                     'mod': c.panel_model, 'cat': c.category, 'pc': c.ports_count, 'rc': c.rows_count,
                     'lw': c.label_width, 'lh': c.label_height, 'sp': c.spacing, 
                     'cg': c.center_gap, 'sm': c.side_margin, 'tl': c.total_length,
+                    'mr': c.right_margin, 'jx': c.jack_x,
                     'conf': c.confidence, 'src': c.conf_source,
                     **{key: getattr(c, attr) for key, attr in self.PROJECT_LIST_KEYS},
                 })
@@ -1856,10 +1982,14 @@ class JackStripApp(QMainWindow):
                     c.center_gap = safe_float(x.get('cg'), 15.0)
                     c.side_margin = safe_float(x.get('sm'), 10.0)
                     c.total_length = safe_float(x.get('tl'), 438.0)
+                    c.right_margin = safe_float(x.get('mr'), c.side_margin)          # not in files before V9.11
+                    c.jack_x = clean_jack_x(x.get('jx'), c.ports_count, c.total_length)
                     if x.get('conf') in CONF_LEVELS:
                         c.confidence, c.conf_source = x['conf'], safe_str(x.get('src'), '')
                     else:                                        # older files: compare with the library template
                         c.confidence, c.conf_source = derive_confidence(c, self.library)
+
+                    if x.get('jx') and not c.jack_x: c.confidence, c.conf_source = 'modified', ''   # damaged position list
 
                     # 🛡️ every per-port list is padded/trimmed to 96 so short or hand-edited files can't crash
                     for key, attr in self.PROJECT_LIST_KEYS:
@@ -1890,8 +2020,9 @@ class JackStripApp(QMainWindow):
                             for col, a in (('Txt', 'txt'), ('Spn', 'sp'), ('Fnt', 'fn'), ('Sz', 'sz'), ('Bld', 'bd'), ('Itl', 'it')):
                                 d[f'{R} L{L} {col}'] = getattr(c, f'{R}_l{L}_{a}')[:n]
                     pd.DataFrame(d).to_excel(w, sheet_name=f'PB_{i+1:02d}', index=False)
-                    p_d = {'Parameter': ['Bay ID', 'Model', 'Category', 'Ports', 'Rows', 'L_W', 'L_H', 'Pitch', 'Gap', 'Margin', 'Length', 'Confidence', 'Source'],
-                           'Value': [c.bay_id, c.panel_model, c.category, c.ports_count, c.rows_count, c.label_width, c.label_height, c.spacing, c.center_gap, c.side_margin, c.total_length, c.confidence, c.conf_source]}
+                    p_d = {'Parameter': ['Bay ID', 'Model', 'Category', 'Ports', 'Rows', 'L_W', 'L_H', 'Pitch', 'Gap', 'Margin', 'Length', 'Confidence', 'Source', 'Right margin', 'Jack positions'],
+                           'Value': [c.bay_id, c.panel_model, c.category, c.ports_count, c.rows_count, c.label_width, c.label_height, c.spacing, c.center_gap, c.side_margin, c.total_length, c.confidence, c.conf_source,
+                                     c.right_margin, '; '.join(f'{v:g}' for v in c.jack_x) if c.jack_x else '']}
                     pd.DataFrame(p_d).to_excel(w, sheet_name=f'Params_{i+1:02d}', index=False)
             QMessageBox.information(self, 'Success', 'Exported!')
         except Exception as e: QMessageBox.critical(self, 'Error', str(e))
@@ -1934,9 +2065,13 @@ class JackStripApp(QMainWindow):
                     c.center_gap = safe_float(p.get('Gap'), c.center_gap)
                     c.side_margin = safe_float(p.get('Margin'), c.side_margin)
                     c.total_length = safe_float(p.get('Length'), c.total_length)
+                    c.right_margin = safe_float(p.get('Right margin'), c.side_margin)
+                    jx = safe_str(p.get('Jack positions'), '').strip()
+                    c.jack_x = clean_jack_x(jx, c.ports_count, c.total_length)
                     lvl = safe_str(p.get('Confidence'), '')
                     if lvl in CONF_LEVELS: c.confidence, c.conf_source = lvl, safe_str(p.get('Source'), '')
                     else: c.confidence, c.conf_source = derive_confidence(c, self.library)
+                    if jx and not c.jack_x: c.confidence, c.conf_source = 'modified', ''   # ports / list edited in Excel
 
                 rows = list(ROWS[:c.rows_count])
                 for i, r in df.iterrows():
@@ -2033,7 +2168,7 @@ class JackStripApp(QMainWindow):
         for b_i, tb in enumerate(self.bays):
             c = tb.canvas
             n = c.ports_count; mid = n // 2
-            wm = (n * c.spacing) + c.center_gap + (2 * c.side_margin)
+            wm = c.strip_mm()
             lh = c.label_height
 
             ptr_p.save()
@@ -2049,16 +2184,7 @@ class JackStripApp(QMainWindow):
 
             def draw_part(ps, pe, pti, sx, dy, mx, my):
                 """Draw one printed part (title, strip rows, jack guides) with its top-left at (sx, dy) pixels."""
-                whole = (ps == 0 and pe == n)
-                use_gap = c.center_gap > 0 and whole     # 🛡️ gap only exists inside a full-width strip
-
-                def x_mm(i, ps=ps, use_gap=use_gap):
-                    x = c.side_margin + (i - ps) * c.spacing
-                    if use_gap and i >= mid: x += c.center_gap
-                    return x
-
-                sw = ((pe - ps) * c.spacing + (c.center_gap if use_gap else 0) + 2 * c.side_margin) * mx
-
+                off, sw = c.part_mm(ps, pe); sw *= mx
 
                 ptr_p.setPen(QPen(QColor('#000000'), 1))
                 f_tit = QFont(UI_FONT); f_tit.setPixelSize(int(3*my)); f_tit.setBold(True); ptr_p.setFont(f_tit)
@@ -2079,7 +2205,7 @@ class JackStripApp(QMainWindow):
                     # jacks + numbers
                     f_num = QFont(UI_FONT); f_num.setPixelSize(int(2*my))
                     for i in range(ps, pe):
-                        jx = sx + (x_mm(i) + c.spacing / 2) * mx
+                        jx = sx + (c.jack_mm(i) - off) * mx
                         sy = dy + (lh * my) + (4 * my) if r == 0 or c.rows_count == 3 else dy - (6 * my)
                         ptr_p.setPen(QPen(QColor('#000000'), 1)); ptr_p.setBrush(Qt.NoBrush)
                         ptr_p.drawEllipse(QPointF(jx, sy), 2.5 * mx, 2.5 * my)
@@ -2099,8 +2225,8 @@ class JackStripApp(QMainWindow):
                             is2 = (mod[h] == 2)
                             if L == 2 and not is2: i = last + 1; continue
 
-                            slx = sx + (x_mm(i) + (c.spacing - c.label_width) / 2) * mx
-                            ew = (x_mm(last) - x_mm(i) + c.label_width) * mx
+                            e0, e1 = c.label_edges(i, last)
+                            slx, ew = sx + (e0 - off) * mx, (e1 - e0) * mx
                             half = (lh - 1.5) / 2
                             dt = txt[h].replace('\n', ' ')
                             tag = f'{c.bay_id} Row {R} L{L} J{h+1:02d}'
@@ -2128,8 +2254,7 @@ class JackStripApp(QMainWindow):
 
             m0 = ptr.logicalDpiX() / 25.4                       # uncalibrated px/mm (calibration goes in the transform)
             for ps, pe, pti in pts:
-                use_gap = c.center_gap > 0 and ps == 0 and pe == n
-                sw_mm = (pe - ps) * c.spacing + (c.center_gap if use_gap else 0) + 2 * c.side_margin
+                sw_mm = c.part_mm(ps, pe)[1]
                 rot = diagonal_fit(sw_mm, c.rows_count, lh, pw_mm - 10, ph / my - 20) if len(pts) == 1 and sw_mm > pw_mm - 10 else None
                 if rot:                                         # 📐 whole strip, rotated to fit the page diagonally
                     ang, (bx0, by0, bw, bh) = rot

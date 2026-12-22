@@ -152,6 +152,11 @@ def test_point_size_is_physical_on_printer():
 
 def test_verified_templates_are_consistent():
     for name, t in M.VERIFIED_TEMPLATES.items():
+        if t.get('jack_x'):                          # irregular panel: a position for every jack
+            assert M.clean_jack_x(t['jack_x'], t['ports'], t['total_length']) == t['jack_x'], name
+            assert min(b - a for a, b in zip(t['jack_x'], t['jack_x'][1:])) >= t['label_width'] - 0.001, name
+            assert t.get('source') and t.get('verified') is True, name
+            continue
         span = t['ports'] * t['spacing'] + t.get('center_gap', 0.0) + 2 * t['side_margin']
         assert abs(span - t['total_length']) < 0.01 and M.edge_overhang(t['spacing'], t['label_width'], t['side_margin']) == 0, name
         assert t.get('source') and t.get('verified') is True, name
@@ -289,12 +294,86 @@ def test_v99_bittree_templates():
 
 def test_v911_neutrik_templates():
     nt = {k: v for k, v in M.VERIFIED_TEMPLATES.items() if k.startswith('Neutrik')}
-    assert len(nt) == 3 and len(M.VERIFIED_TEMPLATES) == 48
+    assert len(nt) == 9 and len(M.VERIFIED_TEMPLATES) == 54
     # first / last jack centre measured from the strip ends, as stored in Neutrik's .ppd files
     for n, first in (('Neutrik / Rean LA48-70 2x24', 17.3), ('Neutrik / Rean RPM48 2x24', 15.0), ('Neutrik NPPA-TT-32 2x16', 19.5)):
         t = nt[n]
         assert abs(t['side_margin'] + t['spacing'] / 2 - first) < 0.001 and t['rows'] == 2, n
         assert 'Neutrik Patchlabel 1.0' in t['source'] and M.template_confidence(t) == 'manufacturer', n
+
+
+# jack centres (mm from the strip start) spot-checked against the .ppd files: first, 24th/12th, next, last, strip length
+NEUTRIK_X = {
+    'Neutrik / Rean XPM96 2x48': (2.2, 200.5, 217.5, 415.8, 418.0),
+    'Neutrik NPPA-TT 2x48': (16.83, 213.93, 231.63, 428.73, 444.0),
+    'Neutrik NPP-TB 2x24': (6.9, 200.2, 219.8, 413.1, 420.0),
+    'Neutrik NPP-TT 2x48': (2.93, 204.1, 215.9, 417.1, 420.0),
+    'Neutrik / Rean MA96 2x48': (15.03, 216.0, 228.0, 429.0, 444.0),
+    'Neutrik / Rean NYS-SPP 2x24 (China)': (11.64, 210.1, 228.1, 426.6, 444.0),
+}
+
+
+def test_irregular_panels_print_on_their_jacks():
+    w = _window(); t = w.bays[0]; c = t.canvas
+    for name, (first, a, b, last, total) in NEUTRIK_X.items():
+        t.cmb_mod.setCurrentText(name); APP.processEvents(); t.canvas.repaint()
+        n = c.ports_count; mid = n // 2
+        assert [round(v, 2) for v in (c.jack_x[0], c.jack_x[mid - 1], c.jack_x[mid], c.jack_x[-1])] == [first, a, b, last], name
+        # whole strip on a wide page: every inner label is centred on its jack, end labels stay on the strip
+        pr, rects = _print_rects(w, QPageSize(QSizeF(520, 400), QPageSize.Millimeter, 'big'), QPageLayout.Portrait)
+        mx = pr.logicalDpiX() / 25.4
+        strip = [r for s, r in rects if s == Qt.DashLine][0]
+        assert abs(strip.width() / mx - total) < 0.05, name
+        row = sorted([r for s, r in rects if s != Qt.DashLine and abs(r.top() - strip.top()) < 1], key=lambda r: r.left())
+        assert len(row) == n, name
+        for i, r in enumerate(row):
+            assert r.left() >= strip.left() - 0.5 and r.right() <= strip.right() + 0.5, (name, i)
+            if 0 < i < n - 1: assert abs((r.center().x() - strip.left()) / mx - c.jack_x[i]) < 0.03, (name, i)
+        assert all(p.right() <= q.left() + 0.5 for p, q in zip(row, row[1:])), name          # labels never overlap
+        # A4: two halves, cut between the middle jacks, together exactly one strip
+        pr, rects = _print_rects(w, QPageSize(QPageSize.A4), QPageLayout.Landscape); mx = pr.logicalDpiX() / 25.4
+        d = [r for s, r in rects if s == Qt.DashLine]
+        assert abs((d[0].width() + d[2].width()) / mx - total) < 0.05 and abs(d[0].width() / mx - (a + b) / 2) < 0.05, name
+        right = sorted([r for s, r in rects if s != Qt.DashLine and abs(r.top() - d[2].top()) < 1 and r.left() >= d[2].left() - 1], key=lambda r: r.left())
+        assert abs((right[0].center().x() - d[2].left()) / mx - (b - (a + b) / 2)) < 0.03, name
+    w.close()
+
+
+def test_irregular_panels_survive_save_and_excel():
+    w = _window(); t = w.bays[0]; name = 'Neutrik NPPA-TT 2x48'
+    t.cmb_mod.setCurrentText(name); want = list(t.canvas.jack_x)
+    fp = os.path.abspath('irr.jackstrip'); xp = os.path.abspath('irr.xlsx')
+    QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: (fp, '')); QFileDialog.getOpenFileName = staticmethod(lambda *a, **k: (fp, ''))
+    w.sv_p(); w.nw_p(); assert w.bays[0].canvas.jack_x is None; w.op_p()
+    c = w.bays[0].canvas; assert c.jack_x == want and c.confidence == 'manufacturer' and M.derive_confidence(c, M.DEFAULT_TEMPLATES)[0] == 'manufacturer'
+    QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: (xp, '')); QFileDialog.getOpenFileName = staticmethod(lambda *a, **k: (xp, ''))
+    w.exp_x(); w.nw_p(); w.imp_x()
+    c = w.bays[0].canvas; assert c.jack_x == want and c.confidence == 'manufacturer' and c.strip_mm() == 444.0
+    # a project whose position list no longer fits its port count is not trusted any more
+    d = json.load(open(fp, encoding='utf-8')); d['bays'][0]['pc'] = 40; json.dump(d, open(fp, 'w', encoding='utf-8'))
+    QFileDialog.getOpenFileName = staticmethod(lambda *a, **k: (fp, '')); w.op_p()
+    c = w.bays[0].canvas; assert c.jack_x is None and c.confidence == 'modified'
+    # switching back to a regular model drops the list
+    w.bays[0].cmb_mod.setCurrentText('Neutrik / Rean RPM48 2x24'); c = w.bays[0].canvas
+    assert c.jack_x is None and abs(c.jack_mm(0) - 15.0) < 0.001 and abs(c.strip_mm() - 444.0) < 0.001
+    w.close()
+
+
+def test_left_and_right_margin_can_differ():
+    d = M.FineTuneDialog(17.0, 6.0, 18.0, 0.0, 5.0, confidence='estimated')
+    d.m_spin.setValue(7.0); assert d.r_spin.value() == 7.0               # follows the left margin …
+    d.r_spin.setValue(3.0); d.m_spin.setValue(8.0); assert d.r_spin.value() == 3.0      # … until it has its own value
+    a = M.AddTemplateDialog(); a.name_edit.setText('X'); a.ports_spin.setValue(24); a.ts_spin.setValue(400.0)
+    a.g_spin.setValue(0.0); a.m_spin.setValue(2.0); a.r_spin.setValue(9.0)
+    name, t = a.get_template_data(); assert (t['side_margin'], t['right_margin'], t['total_length']) == (2.0, 9.0, 411.0)
+    w = _window(); b = w.bays[0]; b.library[name] = t; b.mod_sel(name)
+    pr, rects = _print_rects(w, QPageSize(QSizeF(520, 400), QPageSize.Millimeter, 'big'), QPageLayout.Portrait)
+    mx = pr.logicalDpiX() / 25.4; strip = [r for s, r in rects if s == Qt.DashLine][0]
+    row = sorted([r for s, r in rects if s != Qt.DashLine and abs(r.top() - strip.top()) < 1], key=lambda r: r.left())
+    assert abs(strip.width() / mx - 411.0) < 0.05
+    assert abs((row[0].center().x() - strip.left()) / mx - (2.0 + 400 / 48)) < 0.03
+    assert abs((strip.right() - row[-1].center().x()) / mx - (9.0 + 400 / 48)) < 0.03
+    del b.library[name]; w.close()
 
 
 def test_paper_size_choice():

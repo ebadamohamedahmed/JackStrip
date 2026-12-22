@@ -1,11 +1,24 @@
 # JackStrip PRO — V9.11 (22-12-2026)
 
-## Template library — Neutrik / Rean added (45 → 48 manufacturer models)
+## Template library — Neutrik / Rean added (45 → 54 manufacturer models)
 - **Neutrik / Rean LA48-70 2x24** (17.8 mm pitch, 444 × 7.6 mm strip), **Neutrik / Rean RPM48 2x24** (18.0 mm, 444 × 4.3 mm)
   and **Neutrik NPPA-TT-32 2x16** (27.0 mm, 444 × 9.1 mm).
 - Source: the panel definition files of Neutrik's own **Patchlabel 1.0** program (1999–2000). The format is undocumented
   (field meanings inferred) and the data is old — compare a printed strip with your panel first.
-- Not added: XPM96, NPP-TB, NPP-TT, MA96 (pitch not constant), NPPA-TT, NYS-SPP (jacks not centred on the strip).
+- Irregular panels: **NPPA-TT 2x48, NPP-TB 2x24, NPP-TT 2x48, XPM96 2x48, MA96 2x48, NYS-SPP 2x24 (China)**.
+
+## Irregular panels — a position for every jack
+- A template can now hold the exact position of every jack, so a space before the first jack, in the middle or between
+  groups is shown and printed as it is on the panel. Labels are centred on their jacks; an end label stops at the strip end.
+- On A4 these strips are cut halfway between the two middle jacks, so the two halves join to the exact full length.
+- In ⚙ Adjust only label width and height can be changed for these panels.
+
+## Left and right margin
+- **Add panel** and **⚙ Adjust** now have separate **Left Margin** and **Right Margin** (the right one follows the left one
+  until you change it) for panels whose jacks are not centred on the strip.
+- Positions and right margin are saved in projects and Excel. Older projects open unchanged and print exactly as before.
+  Projects that use irregular panels or a different right margin must be opened in V9.11 or later: older versions
+  ignore these values and would print wrong positions.
 
 ---
 
