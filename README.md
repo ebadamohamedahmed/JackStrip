@@ -58,6 +58,9 @@ If the two values are the same, choose **More info → Run anyway**. If they dif
   of Bittree, Hubbell, Canford, Mosses & Mitchell, AVP and Argosy lead to the right template, and a Canford code also sets the number of rows of that product.
 - **Wiring schedule** — **📋 Wiring** (Ctrl+W): signal, cable number, device and notes for every jack, automatic cable numbers, copy / paste with
   Excel, and a formatted Excel schedule with From / To columns. Saved in the project, never printed on the strips.
+- **Fast label entry** — Enter for the next label, Shift + click for a range, **🔢 Fill** (Ctrl+L) for series such as `CAM ##` or a list of names,
+  and paste straight from Excel.
+- **Safe projects** — recent projects, one-click save, and recovery of unsaved work after a crash or power cut.
 - **Undo / redo** — Ctrl+Z / Ctrl+Y for every edit, 200 steps.
 - **Zoom** — 100 to 400 % (Ctrl + mouse wheel, − / +) for panels with many jacks; print sizes stay the same.
 - **Excel round-trip** — export/import all bays and parameters (`.xlsx`).
@@ -451,6 +454,8 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 - **طباعة دقيقة:** الخانات تتبع خطوة الجاكات الفعلية والفجوة الوسطى والهوامش، مع خط معايرة 10 سم في كل صفحة.
 - **قوالب موثّقة:** 186 موديلاً بأبعاد من الشركة المصنّعة أو من قوالب Canford الرسمية (Canare ولوحات Canford من نوع MUSA وBNC وXLR وRJ45 وFibre وTailboard و Mosses & Mitchell و Bittree و Neutrik / Rean و AVP و Argosy و CommScope و Hubbell)، إضافة إلى قوالبك الخاصة.
 - **جدول التوصيل:** زر **📋 Wiring** (Ctrl+W). نوع الإشارة ورقم الكابل والجهاز والملاحظات لكل جاك، مع ترقيم تلقائي للكابلات وتصدير جدول Excel منسّق. يُحفظ في المشروع ولا يُطبع على الشرائط.
+- **كتابة سريعة للملصقات:** ‏Enter للملصق التالي، و Shift مع النقر لتحديد مجموعة، وزر **🔢 Fill** ‏(Ctrl+L) للترقيم مثل `CAM ##` أو من قائمة أسماء، واللصق مباشرة من Excel.
+- **حماية المشاريع:** حفظ بضغطة واحدة، وقائمة بآخر المشاريع، واستعادة العمل غير المحفوظ بعد التعطل أو انقطاع الكهرباء.
 - **التراجع والإعادة:** ‏Ctrl+Z و Ctrl+Y لكل التعديلات، حتى 200 خطوة.
 - **التكبير:** من 100 إلى 400 % (‏Ctrl مع عجلة الماوس أو − و +)، ولا يؤثر على مقاسات الطباعة.
 - **البحث برقم المنتج:** زر **🔎 Find panel** (Ctrl+F). اكتب `48-4741` أو `AV-C224E1` أو كلمات مثل `bantam 2x48`. يصل 1906 رقم منتج من Bittree و Hubbell و Canford و Mosses & Mitchell و AVP و Argosy إلى القالب المناسب، ويضبط رقم Canford عدد صفوف المنتج أيضًا.

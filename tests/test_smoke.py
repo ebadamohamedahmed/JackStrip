@@ -802,3 +802,51 @@ def test_wiring_schedule(tmp_path):
         w.undo(); assert w.bays[0].canvas.A_w_dev[0] == ''                                # an import can be undone
     finally: QMessageBox.question, QMessageBox.information, QFileDialog.getSaveFileName, QFileDialog.getOpenFileName = q, i_, s_, o_
     w.close()
+
+
+def test_project_file_and_recovery(tmp_path, monkeypatch):
+    """Save keeps the file name, questions only for unsaved work, a damaged file changes nothing, a crash loses nothing."""
+    monkeypatch.setattr(M, '_user_data_dir', lambda: str(tmp_path / 'data')); asked, ans = [], [QMessageBox.Discard]
+    monkeypatch.setattr(QMessageBox, 'question', staticmethod(lambda p, title, *a, **k: (asked.append(title), ans[0])[1])); names = [str(tmp_path / 'one.jackstrip')]; dlg = []
+    monkeypatch.setattr(QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (dlg.append(1), (names[0], ''))[1]))
+    w = _window(); t = w.bays[0]; assert not w.is_dirty() and w.sv_p() and w.path == names[0] and len(dlg) == 1
+    t.select('a1', 0); t.edit_txt.setText('SAVED'); assert w.is_dirty() and 'one.jackstrip *' in w.windowTitle()
+    assert w.sv_p() and len(dlg) == 1 and not w.is_dirty() and '*' not in w.windowTitle() and json.load(open(names[0], encoding='utf-8'))['bays'][0]['A1_txt'][0] == 'SAVED'
+    t.edit_txt.setText('X'); w.undo(); assert not w.is_dirty()                            # back at the saved state
+    bad = tmp_path / 'bad.jackstrip'; bad.write_text('{"bays": [{"pc": 4, "A_md": 5}, 7]}', encoding='utf-8'); w.sp_b.setValue(2); w.bays[1].canvas.A_l1_txt[0] = 'KEEP ME'; w.checkpoint()
+    w.op_p(str(bad)); assert len(w.bays) == 2 and w.bays[1].canvas.A_l1_txt[0] == 'KEEP ME' and w.path == names[0]
+    names[0] = str(tmp_path / 'no_folder' / 'x.jackstrip'); old = open(w.path, encoding='utf-8').read()
+    assert w.sv_as() is False and w.path.endswith('one.jackstrip') and w.is_dirty() and open(w.path, encoding='utf-8').read() == old
+    asked.clear(); w.bays[0].canvas.A_l1_txt[0] = 'UNSAVED'; w.checkpoint(); w.autosave(); rec = Path(w._rec); assert rec.exists()
+    w2 = _window(); w2.offer_recovery(); assert not asked                                # the other program is still running
+    w._lock.unlock(); ans[0] = QMessageBox.Yes; w2.offer_recovery(); assert asked == ['Recover unsaved work']
+    assert w2.bays[0].canvas.A_l1_txt[0] == 'UNSAVED' and w2.path == w.path and w2.is_dirty() and not rec.exists() and Path(w2._rec).exists()
+    assert w2.sv_p() and not list((tmp_path / 'data' / 'Recovery').glob('*.jackstrip')) and w2.recent()[0] == w2.path
+    asked.clear(); w2.close(); assert not asked; w._lock = None; ans[0] = QMessageBox.Discard; w.close(); assert asked == ['Confirm Exit']
+
+
+def test_fast_label_entry():
+    """Enter and arrows, range selection, series, list and paste from Excel, all aware of merged and one-line labels."""
+    from PySide6.QtTest import QTest
+    w = _window(); t = w.bays[0]; c = t.canvas; t.cmb_mod.setCurrentText('Bittree WECO 2x12 1RU (DS250-10)'); APP.processEvents(); c.repaint(); clip = QApplication.clipboard()
+    c.sel['a1'].update((2, 3)); t.mrg(); c.A_mod[5] = 1; t.select('a1', 1)
+    at = lambda: t.first_selected()
+    _key(t.edit_txt, 'Return'); assert at() == ('a1', 2) and t.edit_txt.hasSelectedText(); _key(t.edit_txt, 'Return'); assert at() == ('a1', 4)
+    _key(t.edit_txt, 'Shift+Return'); assert at() == ('a1', 2); _key(t.edit_txt, 'Down'); assert at() == ('a2', 2); _key(t.edit_txt, 'Down'); assert at() == ('b1', 2)
+    t.select('a1', 5); _key(t.edit_txt, 'Down'); assert at() == ('b1', 5)                 # J06 has no second line
+    t.select('a1', 11); t.move(1); assert at() == ('b1', 0); t.move(-1); assert at() == ('a1', 11)
+    def click(k, i, m): QTest.mouseClick(c, Qt.LeftButton, m, c.hit[k][i].center().toPoint())
+    click('a1', 1, Qt.NoModifier); click('a1', 6, Qt.ShiftModifier); assert c.sel['a1'] == {1, 2, 4, 5, 6}; click('a1', 4, Qt.ControlModifier); assert c.sel['a1'] == {1, 2, 5, 6}
+    t.select('a1', 0); d = M.FillDialog(t.targets(), t); assert len(d.targets) == 11; d.pat.setText('CAM ##'); d.rep.setValue(2); d.count.setValue(6)
+    assert d.texts() == ['CAM 01', 'CAM 01', 'CAM 02', 'CAM 02', 'CAM 03', 'CAM 03']; n = w._pos; t.set_texts(d.pairs()); assert w._pos == n + 1
+    assert [c.A_l1_txt[i] for i in (0, 1, 2, 4, 5, 6)] == d.texts() and c.A_l1_txt[7] == 'VTR-08'
+    d.lst.setPlainText('ENG\nPROD\n'); assert d.r_list.isChecked() and d.texts() == ['ENG', 'PROD']; d.lst.setPlainText(''); assert not d.b_ok.isEnabled()
+    assert [M.series_text(p, 7) for p in ('VTR', 'IN ###', 'A#-B#')] == ['VTR 7', 'IN 007', 'A7-B7']
+    clip.setText('MIC 1\r\nMIC 2\r\nMIC 3\r\n'); t.select('b1', 9); _key(t.edit_txt, 'Ctrl+V'); assert c.B_l1_txt[9:12] == ['MIC 1', 'MIC 2', 'MIC 3']      # Excel column
+    clip.setText('G1\tG2\tG3\r\nL\tR\tM\r\n'); t.select('b1', 0); _key(t.edit_txt, 'Ctrl+V'); assert c.B_l1_txt[:3] == ['G1', 'G2', 'G3'] and c.B_l2_txt[:3] == ['L', 'R', 'M']
+    clip.setText('ONE CELL\r\n'); t.select('b1', 4); _key(t.edit_txt, 'Ctrl+V'); assert c.B_l1_txt[4] == 'ONE CELL'
+    MSGS.clear(); clip.setText('\n'.join('ABCDE')); t.select('b1', 9); _key(t.edit_txt, 'Ctrl+V'); assert c.B_l1_txt[9:12] == ['A', 'B', 'C'] and '2 more' in str(MSGS)
+    t.select('a1', 0); _key(t.edit_txt, 'Ctrl+A'); assert len(c.sel['a1']) == 11; t.edit_txt.deselect(); _key(t.edit_txt, 'Ctrl+C')
+    assert clip.text().split('\t')[:4] == ['CAM 01', 'CAM 01', 'CAM 02', 'CAM 02']; t.select('b1', 0); _key(t.edit_txt, 'Ctrl+V'); assert c.B_l1_txt[:4] == ['CAM 01', 'CAM 01', 'CAM 02', 'CAM 02']
+    t.select('a1', 0); t.edit_txt.setText('PLAIN'); t.edit_txt.selectAll(); _key(t.edit_txt, 'Ctrl+C'); assert clip.text() == 'PLAIN'                     # normal copy still works
+    w.close()

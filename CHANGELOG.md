@@ -1,3 +1,19 @@
+# JackStrip PRO — next version (in progress, not released)
+
+## Projects
+- **Save** (Ctrl+S) writes to the project's own file without asking again; **Save as** (Ctrl+Shift+S) and the recent projects are under ▾ next to Save.
+- The title shows the project name and `*` for unsaved changes. New, Open, Import and Exit ask only when there is something to save.
+- **Recovery:** a safety copy is written a few seconds after each change. After a crash or power cut JackStrip offers it at the next start.
+- A project file is replaced only when the new one is complete. A file that cannot be read or saved is reported and leaves the open project as it was.
+- A `.jackstrip` file given to the program (double-click, "Open with") is opened.
+
+## Faster label entry
+- **Enter** / Shift+Enter: next / previous label, ↑ ↓: the label above / below. **Shift + click** selects a range, Ctrl + click adds or removes, Ctrl+A the row.
+- **🔢 Fill** (Ctrl+L): `CAM #` or `CAM ##` as a series with first number, step and labels per number (2 for L / R pairs), or names from a list.
+- **Paste from Excel** into the selected label: a column, a row, or a block of several lines. Ctrl+C copies the selected labels, also for another row or bay.
+
+---
+
 # JackStrip PRO — V9.17 (23-12-2026)
 
 ## Wiring schedule

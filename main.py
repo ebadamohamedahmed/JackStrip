@@ -8,7 +8,7 @@ import re
 import time
 import datetime
 from PySide6.QtWidgets import *
-from PySide6.QtCore import Qt, QRectF, QPointF, QLocale, Signal, QTimer, QObject, QEvent, QSettings
+from PySide6.QtCore import Qt, QRectF, QPointF, QLocale, Signal, QTimer, QObject, QEvent, QSettings, QLockFile
 from PySide6.QtGui import (QGuiApplication, QPainter, QColor, QFont, QFontMetrics, QFontMetricsF, QPen, QBrush,
                          QPageSize, QPageLayout, QCloseEvent, QIcon, QPixmap, QPalette,
                          QLinearGradient, QRadialGradient, QFontDatabase, QShortcut, QKeySequence)
@@ -45,6 +45,9 @@ QPushButton#Primary { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0
 QPushButton#Primary:hover { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #67E8F9, stop:1 #06B6D4); }
 QPushButton#Danger { background: transparent; border: 1px solid #5B2A31; color: #FF8F8F; }
 QPushButton#Danger:hover { background: #3A1C22; border-color: #8B3A44; }
+QRadioButton::indicator { width: 13px; height: 13px; border: 1px solid #5D6A82; border-radius: 7px; background: #0E1118; }
+QRadioButton::indicator:checked { background: #22D3EE; border: 3px solid #0E1118; outline: none; }
+QPlainTextEdit { background: #0E1118; border: 1px solid #2E3747; border-radius: 8px; padding: 6px; }
 QPushButton#Square { padding: 6px 0px; min-width: 32px; max-width: 32px; }
 
 QFrame#Card { background: #181D26; border: 1px solid #252D3B; border-radius: 12px; }
@@ -1578,6 +1581,17 @@ def save_library(lib):
 MAX_PORTS = 96
 MAX_BAYS = 20
 
+def write_json(path, data):
+    """Write next to the target first, then replace it: a power cut never leaves half a project file."""
+    tmp = f'{path}.tmp'
+    try:
+        with open(tmp, 'w', encoding='utf-8') as f: json.dump(data, f, ensure_ascii=False, indent=4); f.flush(); os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try: os.remove(tmp)
+        except OSError: pass
+        raise
+
 def fit_list(lst, default, n=MAX_PORTS):
     """Pad / trim a loaded list to exactly n items (old or hand-edited files may be short)."""
     lst = list(lst) if isinstance(lst, (list, tuple)) else []
@@ -1926,6 +1940,7 @@ class PatchPanelCanvas(QWidget):
 
         self._font_cache = {}
         self.confidence, self.conf_source = 'estimated', ''
+        self._anchor = None         # last label clicked without Shift
         self._hover = None          # ('a1'|'a2'|'b1'|'b2', index) under the mouse
 
     def calc_font(self, text, rect, painter, f_fam, f_sz, bld, itl):
@@ -2194,10 +2209,14 @@ class PatchPanelCanvas(QWidget):
                 for i, r in d.items():
                     if r.contains(pt): found[k] = i; break
 
-            mod = QApplication.keyboardModifiers()
-            if not (mod & Qt.ControlModifier) and not (mod & Qt.ShiftModifier):
-                self.clear_selection()
-            for k, i in found.items(): self.sel[k].add(i)
+            mod = event.modifiers(); ctrl, shift = bool(mod & Qt.ControlModifier), bool(mod & Qt.ShiftModifier)
+            if not ctrl and not shift: self.clear_selection()
+            for k, i in found.items():
+                if shift and self._anchor and self._anchor[0] == k:             # Shift: every label from the last clicked one to here
+                    a, b = sorted((self._anchor[1], i)); self.sel[k].update(j for j in self.hit[k] if a <= j <= b)
+                elif ctrl and i in self.sel[k]: self.sel[k].discard(i)          # Ctrl on a selected label: take it out again
+                else: self.sel[k].add(i)
+                if not shift: self._anchor = (k, i)
             self.selectionChanged.emit(); self.update()
 
 class ZoomArea(QScrollArea):
@@ -2232,6 +2251,12 @@ class ZoomArea(QScrollArea):
         src.setY(src.y() + c.panel_top() - top)                              # the drawing is centred, so its top moves with the height
         h.setValue(round(src.x() * new - dst.x())); v.setValue(round(src.y() * new - dst.y()))
         c.update(); self.zoomChanged.emit(round(new * 100))
+
+    def show_label(self, key, i):
+        """Scroll a zoomed view so that this label is visible."""
+        r = self.canvas.hit[key].get(i)
+        if r is not None and self.canvas.zoom > 1:
+            z = self.canvas.zoom; self.ensureVisible(round(r.center().x() * z), round(r.center().y() * z), round(r.width() * z), round(r.height() * z))
 
     def step(self, up, anchor=None):
         z = round(self.canvas.zoom * 100); n = [x for x in self.LEVELS if (x > z if up else x < z)]
@@ -2438,6 +2463,45 @@ class WiringDialog(QDialog):
     def store(self):
         for (b, R, k), lst in self.data.items(): setattr(self.canvases[b], f'{R}_w_{k}', list(lst))
 
+def series_text(pattern, n):
+    """'CAM #' → 'CAM 7'; '##' pads with zeros; without # the number goes to the end."""
+    if '#' not in pattern: pattern = f'{pattern} #'.strip()
+    return re.sub('#+', lambda m: str(n).zfill(len(m[0])), pattern)
+
+class FillDialog(QDialog):
+    """🔢 Fill labels with a numbered series or from a list with one name per line."""
+    def __init__(self, targets, parent=None):
+        super().__init__(parent); self.targets = targets; n = len(targets)
+        self.setWindowTitle(f'Fill labels ({n})'); v = QVBoxLayout(self); v.setContentsMargins(16, 14, 16, 14); v.setSpacing(10)
+        k, i = targets[0]; where = f'Row {k[0].upper()} · Line {k[1]} · from J{i + 1:02d}'
+        cap = QLabel(f'{n} label(s): {where}. Select several labels first to fill only those.'); cap.setObjectName('CardHint'); cap.setWordWrap(True); v.addWidget(cap)
+        self.r_num, self.r_list = QRadioButton('Numbered series'), QRadioButton('From a list'); self.r_num.setChecked(True)
+        f = QFormLayout(); f.setHorizontalSpacing(14); f.setVerticalSpacing(8)
+        self.pat = QLineEdit('CAM #'); self.pat.setToolTip('# is the number, ## is 01, 02 …')
+        self.start, self.step, self.rep, self.count = QSpinBox(), QSpinBox(), QSpinBox(), QSpinBox()
+        self.start.setRange(0, 9999); self.start.setValue(1); self.step.setRange(-99, 99); self.step.setValue(1)
+        self.rep.setRange(1, 96); self.rep.setToolTip('2 = every number on two labels, for L / R pairs'); self.count.setRange(1, n); self.count.setValue(n)
+        for t, w in (('Text  (# = number)', self.pat), ('First number', self.start), ('Step', self.step), ('Labels per number', self.rep), ('How many labels', self.count)): f.addRow(t, w)
+        self.lst = QPlainTextEdit(); self.lst.setPlaceholderText('One name per line. An Excel column can be pasted here.'); self.lst.setMinimumHeight(110)
+        v.addWidget(self.r_num); v.addLayout(f); v.addWidget(self.r_list); v.addWidget(self.lst, 1)
+        self.prev = QLabel(); self.prev.setWordWrap(True); v.addWidget(self.prev)
+        bt = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel); self.b_ok = bt.button(QDialogButtonBox.Ok); self.b_ok.setText('Fill'); self.b_ok.setObjectName('Primary')
+        bt.accepted.connect(self.accept); bt.rejected.connect(self.reject); v.addWidget(bt)
+        self.pat.textChanged.connect(lambda _: self.r_num.setChecked(True)); self.lst.textChanged.connect(lambda: self.r_list.setChecked(True))
+        for sig in (self.pat.textChanged, self.start.valueChanged, self.step.valueChanged, self.rep.valueChanged, self.count.valueChanged, self.lst.textChanged, self.r_num.toggled): sig.connect(self.show_preview)
+        self.show_preview(); self.resize(440, 500); self.pat.setFocus(); self.pat.selectAll()
+
+    def texts(self):
+        if self.r_num.isChecked(): return [series_text(self.pat.text(), self.start.value() + self.step.value() * (i // self.rep.value())) for i in range(self.count.value())]
+        return [' '.join(t.split()) for t in self.lst.toPlainText().rstrip('\n').split('\n')][:len(self.targets)] if self.lst.toPlainText().strip() else []
+
+    def pairs(self): return list(zip(self.targets, self.texts()))
+
+    def show_preview(self, *_):
+        t = self.texts(); extra = len(self.lst.toPlainText().rstrip('\n').split('\n')) - len(t) if self.r_list.isChecked() and t else 0
+        self.prev.setText('Preview:  ' + ('  |  '.join(t[:5]) + (f'  …  {t[-1]}' if len(t) > 5 else '') if t else 'nothing to fill') + (f'\n⚠ {extra} name(s) do not fit' if extra > 0 else ''))
+        self.b_ok.setEnabled(bool(t))
+
 class SingleBayTab(QWidget):
     statusChanged = Signal()
     edited = Signal(str)            # after every change by the user; equal tags in a row (typing in one label) are one undo step
@@ -2454,7 +2518,7 @@ class SingleBayTab(QWidget):
         self.cmb_line = QComboBox(); self.cmb_line.addItems(["Line 1 (Group)", "Line 2 (Port)"])
         self.cmb_line.setToolTip('Shows which line of the selected label is being edited')
         self.cmb_line.currentIndexChanged.connect(self.sync_toolbar)
-        self.f_cb = QFontComboBox(); self.f_cb.setMaximumWidth(190); self.f_cb.currentFontChanged.connect(self.app_fnt)
+        self.f_cb = QFontComboBox(); self.f_cb.setMinimumWidth(110); self.f_cb.setMaximumWidth(190); self.f_cb.currentFontChanged.connect(self.app_fnt)
         self.s_sp = QSpinBox(); self.s_sp.setRange(0, 72); self.s_sp.setSpecialValueText("Auto"); self.s_sp.setSuffix(' pt')
         self.s_sp.setToolTip('Font size (Auto = fit to label)'); self.s_sp.valueChanged.connect(self.app_sz)
 
@@ -2465,17 +2529,18 @@ class SingleBayTab(QWidget):
 
         self.b_c = QPushButton("  Top colour"); self.b_c.setIcon(color_swatch('#1F497D')); self.b_c.clicked.connect(self.app_c)
         self.c_md = QComboBox(); self.c_md.addItems(["2 Lines", "1 Line"]); self.c_md.currentIndexChanged.connect(self.app_md)
+        self.b_fill = QPushButton("🔢  Fill"); self.b_fill.setToolTip('Number labels (CAM 1, CAM 2 …) or fill them from a list  (Ctrl+L)'); self.b_fill.clicked.connect(self.fill)
         self.b_m = QPushButton("🔗  Merge"); self.b_m.setToolTip('Merge selected adjacent labels (Ctrl+M)'); self.b_m.clicked.connect(self.mrg)
         self.b_sp = QPushButton("✂  Split"); self.b_sp.setToolTip('Split merged label (Ctrl+Shift+M)'); self.b_sp.clicked.connect(self.splt)
 
-        self.cmb_mod = QComboBox(); self.cmb_mod.setMinimumWidth(230)
+        self.cmb_mod = QComboBox(); self.cmb_mod.setMinimumWidth(150)
         self.combo_refresh(); self.cmb_mod.currentTextChanged.connect(lambda n: (self.mod_sel(n), self.edited.emit('')))
         self.b_tune = QPushButton("⚙  Adjust"); self.b_tune.setToolTip('Fine-tune physical dimensions of this panel'); self.b_tune.clicked.connect(self.open_tune)
 
         tl.addWidget(tool_group('Target', [self.cmb_line])); tl.addWidget(v_sep())
         tl.addWidget(tool_group('Typography', [self.f_cb, self.s_sp, self.b_b, self.b_i], 4)); tl.addWidget(v_sep())
         tl.addWidget(tool_group('Label', [self.b_c, self.c_md])); tl.addWidget(v_sep())
-        tl.addWidget(tool_group('Cells', [self.b_m, self.b_sp]))
+        tl.addWidget(tool_group('Cells', [self.b_fill, self.b_m, self.b_sp]))
         tl.addStretch()
         tl.addWidget(tool_group('Panel model', [self.cmb_mod, self.b_tune]))
         layout.addWidget(tg)
@@ -2485,7 +2550,7 @@ class SingleBayTab(QWidget):
         cl = QVBoxLayout(cc); cl.setContentsMargins(14, 10, 14, 14); cl.setSpacing(8)
         hdr = QHBoxLayout()
         self.lbl_view = QLabel(); self.lbl_view.setObjectName('CardTitle')
-        hint = QLabel('Click to select  ·  Ctrl / Shift + click for multi-select  ·  Ctrl+M merge'); hint.setObjectName('CardHint')
+        hint = QLabel('Enter: next label  ·  Shift + click: range  ·  Ctrl+A: whole row'); hint.setObjectName('CardHint')
         self.b_find = QPushButton('🔎  Find panel'); self.b_find.setToolTip('Find a panel by product code or by words  (Ctrl+F)')
         self.b_find.setCursor(Qt.PointingHandCursor); self.b_find.clicked.connect(self.open_find)
         hdr.addWidget(self.lbl_view); hdr.addSpacing(10); hdr.addWidget(self.b_find); hdr.addStretch(); hdr.addWidget(hint); self.lbl_hint = hint
@@ -2702,6 +2767,74 @@ class SingleBayTab(QWidget):
         self.lbl_view.setToolTip(c.conf_source or conf_label(c.confidence, False))
         self.statusChanged.emit()
 
+    # ── Fast entry: keyboard, series, paste ─────────────────────
+    def line_keys(self):
+        """Label lines of this panel from top to bottom: a1, a2, b1 …"""
+        return [k for k in SEL_KEYS if 'abc'.index(k[0]) < self.canvas.rows_count]
+
+    def heads(self, key):
+        """Ports that carry a label of their own on this line: no covered cells, no second line on one-line labels."""
+        c = self.canvas; R = key[0].upper(); sp, mod = getattr(c, f'{R}_l{key[1]}_sp'), getattr(c, f'{R}_mod')
+        return [i for i in range(c.ports_count) if sp[i] > 0 and (key[1] == '1' or mod[i] == 2)]
+
+    def first_selected(self):
+        return next(((k, min(self.canvas.sel[k])) for k in self.line_keys() if self.canvas.sel[k]), None)
+
+    def select(self, key, i):
+        c = self.canvas; c.clear_selection(); c.sel[key].add(i); c._anchor = (key, i); self.sync_toolbar(); self.edit_txt.selectAll(); c.update(); self.view.show_label(key, i)
+
+    def move(self, step):
+        """Next / previous label on the same line; after the last one, the first label of the same line on the next strip."""
+        at = self.first_selected()
+        if not at: return
+        keys = [k for k in self.line_keys() if k[1] == at[0][1]]; every = [(k, i) for k in keys for i in self.heads(k)]
+        if at in every: self.select(*every[(every.index(at) + step) % len(every)])
+
+    def move_line(self, step):
+        """Up / down: the label above or below, across the strips."""
+        at = self.first_selected()
+        if not at: return
+        keys = self.line_keys(); n = keys.index(at[0]) + step
+        while 0 <= n < len(keys):
+            h = [i for i in self.heads(keys[n]) if i <= at[1]]
+            if h and (keys[n][1] == '1' or getattr(self.canvas, f'{keys[n][0].upper()}_mod')[at[1]] == 2): return self.select(keys[n], h[-1])
+            n += step
+
+    def select_row(self):
+        k = (self.first_selected() or ('a1', 0))[0]; c = self.canvas; c.clear_selection(); c.sel[k].update(self.heads(k)); self.sync_toolbar(); c.update()
+
+    def set_texts(self, pairs):
+        """[((line key, port), text)] as one undo step."""
+        for (k, i), text in pairs: getattr(self.canvas, f'{k[0].upper()}_l{k[1]}_txt')[i] = text
+        self.canvas.update(); self.sync_toolbar(); self.edited.emit('')
+
+    def targets(self):
+        """Labels a series is written to: the selected ones; with one selected, that label and all after it on the line."""
+        c = self.canvas; sel = [(k, i) for k in self.line_keys() for i in sorted(c.sel[k])]
+        if len(sel) > 1: return sel
+        k, i = sel[0] if sel else ('a1', 0)
+        return [(k, j) for j in self.heads(k) if j >= i]
+
+    def fill(self):
+        d = FillDialog(self.targets(), self)
+        if d.exec() == QDialog.Accepted: self.set_texts(d.pairs())
+
+    def copy_labels(self):
+        c = self.canvas; rows = [[' '.join(getattr(c, f'{k[0].upper()}_l{k[1]}_txt')[i].split()) for i in sorted(c.sel[k])] for k in self.line_keys() if c.sel[k]]
+        QApplication.clipboard().setText('\n'.join('\t'.join(r) for r in rows))
+
+    def paste_labels(self, text):
+        """A block from Excel or from other labels, starting at the first selected label. The longer side of the block runs along the ports."""
+        block = [r.split('\t') for r in text.replace('\r\n', '\n').replace('\r', '\n').rstrip('\n').split('\n')]
+        wide = max(map(len, block)); block = [r + [''] * (wide - len(r)) for r in block]
+        if len(block) > wide: block = [list(r) for r in zip(*block)]
+        k, i = self.first_selected() or ('a1', 0); keys = self.line_keys(); keys = keys[keys.index(k):]; pairs, lost = [], max(0, len(block) - len(keys)) * wide
+        for key, line in zip(keys, block):
+            to = [j for j in self.heads(key) if j >= i]; lost += max(0, len(line) - len(to))
+            pairs += [((key, j), ' '.join(t.split())) for j, t in zip(to, line)]
+        self.set_texts(pairs)
+        if lost: QMessageBox.information(self, 'Pasted', f'{len(pairs)} label(s) filled. {lost} more did not fit after the selected label.')
+
     def upd_txt(self, text):
         c = self.canvas
         for key, sel in c.sel.items():
@@ -2741,11 +2874,13 @@ class JackStripApp(QMainWindow):
         super().__init__()
         self.setWindowTitle(f'{APP_NAME} {VERSION_TEXT}')
         self._prv_dlg = None
+        self.path = None; self._saved = None                       # project file, and the state it holds
+        self._lock = None; self._auto = QTimer(self); self._auto.setSingleShot(True); self._auto.setInterval(4000); self._auto.timeout.connect(self.autosave)
         self._hist, self._pos, self._tag = [], -1, ''              # undo history: one tuple of bay snapshots per step
 
         self.setWindowIcon(logo_icon())   # 🖼️ embedded logo — no icon.ico file needed
 
-        self.resize(1440, 900); self.setMinimumSize(1100, 700); self.library = load_library()
+        self.resize(1440, 900); self.setMinimumSize(1240, 700); self.library = load_library()
         cw = QWidget(self); self.setCentralWidget(cw)
         ml = QVBoxLayout(cw); ml.setContentsMargins(0, 0, 0, 0); ml.setSpacing(0)
 
@@ -2770,6 +2905,7 @@ class JackStripApp(QMainWindow):
         b_n = btn('📁  New', self.nw_p, 'New project', shortcut='Ctrl+N')
         b_o = btn('📂  Open', self.op_p, 'Open a JackStrip project (.jackstrip)', shortcut='Ctrl+O')
         b_s = btn('💾  Save', self.sv_p, 'Save project', shortcut='Ctrl+S')
+        b_more = btn('▾', self.project_menu, 'Save as, recent projects', obj='Square'); self.b_more = b_more
         b_i = btn('📥  Import', self.imp_x, 'Import labels from Excel')
         b_e = btn('📊  Export', self.exp_x, 'Export labels to Excel')
         b_w = btn('📋  Wiring', self.wiring, 'Wiring schedule: signal, cable number and device of every jack, with Excel export', shortcut='Ctrl+W')
@@ -2792,7 +2928,7 @@ class JackStripApp(QMainWindow):
         self.sp_b.setToolTip('Number of patch bays in this project'); self.sp_b.valueChanged.connect(lambda n: (self.upd_bays(n), self.checkpoint()))
 
         fb.addWidget(bw); fb.addSpacing(10); fb.addWidget(v_sep())
-        fb.addWidget(tool_group('Project', [b_n, b_o, b_s])); fb.addWidget(v_sep())
+        fb.addWidget(tool_group('Project', [b_n, b_o, b_s, b_more])); fb.addWidget(v_sep())
         fb.addWidget(tool_group('Edit', [self.b_undo, self.b_redo], 4)); fb.addWidget(v_sep())
         fb.addWidget(tool_group('Excel', [b_i, b_e, b_w])); fb.addWidget(v_sep())
         fb.addWidget(tool_group('Template library', [b_add, b_del])); fb.addWidget(v_sep())
@@ -2817,7 +2953,8 @@ class JackStripApp(QMainWindow):
         def on_tab(name):
             t = self.tw.currentWidget()
             if t: getattr(t, name)()
-        for seq, fn in (('Ctrl+N', self.nw_p), ('Ctrl+O', self.op_p), ('Ctrl+S', self.sv_p), ('Ctrl+P', self.prv),
+        for seq, fn in (('Ctrl+N', self.nw_p), ('Ctrl+O', self.op_p), ('Ctrl+S', self.sv_p), ('Ctrl+Shift+S', self.sv_as), ('Ctrl+P', self.prv),
+                        ('Ctrl+L', lambda: on_tab('fill')), ('Ctrl+A', lambda: on_tab('select_row')),
                         ('Ctrl+F', lambda: on_tab('open_find')), ('Ctrl+M', lambda: on_tab('mrg')), ('Ctrl+Shift+M', lambda: on_tab('splt')),
                         ('Ctrl+Z', self.undo), ('Ctrl+Y', self.redo), ('Ctrl+Shift+Z', self.redo), ('Ctrl+W', self.wiring),
                         ('Ctrl++', lambda: on_tab('zoom_in')), ('Ctrl+=', lambda: on_tab('zoom_in')), ('Ctrl+-', lambda: on_tab('zoom_out')),
@@ -2855,20 +2992,98 @@ class JackStripApp(QMainWindow):
         return tuple(old[i] if i < len(old) and old[i] == b else b for i, b in enumerate(new))     # unchanged bays share memory
 
     def reset_history(self):
-        self._hist, self._pos, self._tag = [], 0, ''; self._hist = [self._snapshot()]; self._undo_buttons()
+        self._hist, self._pos, self._tag = [], 0, ''; self._hist = [self._snapshot()]; self._undo_buttons(); self.set_file(None)
+
+    # ── Project file, title, recovery ───────────────────────────
+    def set_file(self, path):
+        """The project now equals this file (None = new project without a file)."""
+        self.path = os.path.abspath(path) if path else None; self._saved = self._hist[self._pos]; self._auto.stop(); self.drop_recovery(); self.show_title()
+        if path:
+            st = _settings(); r = [x for x in self.recent() if os.path.normcase(x) != os.path.normcase(self.path)]; st.setValue('files/recent', json.dumps([self.path] + r[:7]))
+
+    def recent(self):
+        try: r = json.loads(_settings().value('files/recent', '[]') or '[]')
+        except (TypeError, ValueError): r = []
+        return [x for x in r if isinstance(x, str)] if isinstance(r, list) else []
+
+    def is_dirty(self):
+        return self._snapshot() != self._saved
+
+    def show_title(self):
+        name = os.path.basename(self.path) if self.path else ('Untitled' if self.is_dirty() else '')
+        self.setWindowTitle((f"{name}{' *' if self.is_dirty() else ''}  –  " if name else '') + f'{APP_NAME} {VERSION_TEXT}')
+
+    def ask_save(self, title, text):
+        """True = go on. Asks only when something was changed since the last save."""
+        if not self.is_dirty(): return True
+        r = QMessageBox.question(self, title, text, QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
+        return bool(self.sv_p()) if r == QMessageBox.Save else r == QMessageBox.Discard
+
+    def project_menu(self):
+        m = QMenu(self); m.addAction('Save as…\tCtrl+Shift+S', self.sv_as); m.addSeparator(); found = [f for f in self.recent() if os.path.isfile(f)]
+        for f in found: m.addAction(os.path.basename(f), lambda f=f: self.op_p(f)).setToolTip(f)
+        if not found: m.addAction('No recent projects').setEnabled(False)
+        m.setToolTipsVisible(True); m.exec(self.b_more.mapToGlobal(self.b_more.rect().bottomLeft()))
+
+    def _recovery_dir(self): return os.path.join(_user_data_dir(), 'Recovery')
+
+    def autosave(self):
+        """Copy of unsaved work, a few seconds after the last change. The lock file tells a crashed program from one that is still running."""
+        if not self.is_dirty(): return
+        try:
+            if self._lock is None:
+                os.makedirs(self._recovery_dir(), exist_ok=True); base = os.path.join(self._recovery_dir(), f'{os.getpid()}_{id(self):x}')
+                self._lock = QLockFile(base + '.lock'); self._lock.setStaleLockTime(0); self._lock.tryLock(0); self._rec = base + '.jackstrip'
+            write_json(self._rec, {**self.project_data(), 'recovered_from': self.path or ''})
+        except OSError: pass                                        # never disturb the work because of the safety copy
+
+    def drop_recovery(self):
+        if self._lock is None: return
+        try: os.remove(self._rec)
+        except OSError: pass
+        self._lock.unlock(); self._lock = None
+
+    def offer_recovery(self):
+        """At start: work of a program that did not close normally."""
+        try: files = sorted((f for f in os.listdir(self._recovery_dir()) if f.endswith('.jackstrip')), key=lambda f: -os.path.getmtime(os.path.join(self._recovery_dir(), f)))
+        except OSError: return
+        for f in files:
+            f = os.path.join(self._recovery_dir(), f); lock = QLockFile(f[:-len('.jackstrip')] + '.lock'); lock.setStaleLockTime(0)
+            if not lock.tryLock(0): continue                        # belongs to a JackStrip that is still open
+            try:
+                with open(f, encoding='utf-8') as h: src = json.load(h).get('recovered_from') or ''
+            except (OSError, ValueError, AttributeError): src = None
+            when = datetime.datetime.fromtimestamp(os.path.getmtime(f)).strftime('%d-%m-%Y %H:%M'); done = src is None
+            if not done:
+                r = QMessageBox.question(self, 'Recover unsaved work', f'JackStrip did not close normally. Unsaved work from {when} was found:\n{src or "a project that was never saved"}\n\n'
+                                         'Open it now? "No" deletes this copy; your saved project file is not changed either way.', QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel, QMessageBox.Yes)
+                done = r == QMessageBox.No
+                if r == QMessageBox.Yes and self.load_project(f):
+                    self.path = src or None; self._saved = None; self.autosave(); self.show_title(); done = self._lock is not None and os.path.isfile(self._rec)      # stays unsaved until the user saves it
+            if done:
+                try: os.remove(f)
+                except OSError: pass
+            lock.unlock()
+            if self._saved is None: break
 
     def checkpoint(self, tag=''):
         """Record the project after a change. The same non-empty tag again replaces the last step (typing, size arrows)."""
         if not self._hist: return
         now = self._snapshot()
         if now == self._hist[self._pos]: return
+        self._auto.start()
         joined = bool(tag) and tag == self._tag and self._pos > 0
         del self._hist[self._pos + (0 if joined else 1):]
         self._hist.append(now); del self._hist[:-self.UNDO_STEPS - 1]
-        self._pos, self._tag = len(self._hist) - 1, tag; self._undo_buttons()
+        self._pos, self._tag = len(self._hist) - 1, tag; self._undo_buttons(); self.show_title()
 
     def _undo_buttons(self):
         self.b_undo.setEnabled(self._pos > 0); self.b_redo.setEnabled(self._pos < len(self._hist) - 1)
+
+    def take_back(self, before):
+        """A failed Open or Import: back to the project as it was, so that Save cannot overwrite it with half of another one."""
+        self.checkpoint()
+        if self._hist[self._pos] is not before: self.undo(); del self._hist[self._pos + 1:]; self._undo_buttons(); self.show_title()
 
     def undo(self): self._go(-1)
     def redo(self): self._go(1)
@@ -2889,7 +3104,7 @@ class JackStripApp(QMainWindow):
                 sp = getattr(c, f'{k[0].upper()}_l{k[1]}_sp'); sel.intersection_update([j for j in range(c.ports_count) if sp[j] > 0] if ROWS.index(k[0].upper()) < c.rows_count else [])
             t.set_model_text(c.panel_model); t.sync_toolbar(); c.update()
         if shown is not None: self.tw.setCurrentIndex(shown)
-        self._undo_buttons(); self.update_status()
+        self._undo_buttons(); self.update_status(); self._auto.start(); self.show_title()
 
     def eventFilter(self, obj, e):
         """Text fields have an undo of their own that knows nothing about the labels: Ctrl+Z / Ctrl+Y always go to the project."""
@@ -2897,6 +3112,28 @@ class JackStripApp(QMainWindow):
             if e.type() == QEvent.KeyPress: (self.undo if e.matches(QKeySequence.Undo) else self.redo)()
             else: e.ignore()
             return True
+        t = self.tw.currentWidget() if hasattr(self, 'tw') else None
+        if t is not None and obj is t.edit_txt and e.type() in (QEvent.ShortcutOverride, QEvent.KeyPress):
+            press = e.type() == QEvent.KeyPress; k = e.key(); many = sum(map(len, t.canvas.sel.values())) > 1; clip = QApplication.clipboard().text() if e.matches(QKeySequence.Paste) else ''
+            if k in (Qt.Key_Return, Qt.Key_Enter, Qt.Key_Up, Qt.Key_Down):
+                if press: t.move(-1 if e.modifiers() & Qt.ShiftModifier else 1) if k in (Qt.Key_Return, Qt.Key_Enter) else t.move_line(1 if k == Qt.Key_Down else -1)
+                return press
+            if e.matches(QKeySequence.Copy) and many and not obj.hasSelectedText():
+                if press: t.copy_labels()
+                else: e.accept()
+                return True
+            if clip and ('\t' in clip or '\n' in clip.rstrip('\r\n')):
+                if press: t.paste_labels(clip)
+                else: e.accept()
+                return True
+            if clip and clip != clip.rstrip('\r\n'):                 # one Excel cell: without its line end
+                if press: obj.insert(clip.rstrip('\r\n'))
+                else: e.accept()
+                return True
+            if e.matches(QKeySequence.SelectAll):                    # the field has only one label's text; Ctrl+A means the row
+                if press: t.select_row()
+                else: e.ignore()
+                return True
         return super().eventFilter(obj, e)
 
     def wiring(self):
@@ -2919,11 +3156,7 @@ class JackStripApp(QMainWindow):
         self.lbl_lib.setToolTip('Custom templates file: ' + (LIBRARY_PATH_USED or os.path.join(app_dir(), ENCRYPTED_DB_FILE) + ' (not created yet)'))
 
     def closeEvent(self, event: QCloseEvent):
-        reply = QMessageBox.question(self, 'Confirm Exit', 'Do you want to save changes before exiting?', QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
-        if reply == QMessageBox.Save:
-            if self.sv_p(): event.accept()
-            else: event.ignore()
-        elif reply == QMessageBox.Discard: event.accept()
+        if self.ask_save('Confirm Exit', 'Do you want to save changes before exiting?'): self._auto.stop(); self.drop_recovery(); event.accept()
         else: event.ignore()
 
     def upd_bays(self, c):
@@ -2942,10 +3175,7 @@ class JackStripApp(QMainWindow):
         self.upd_bays(count)
 
     def nw_p(self): 
-        reply = QMessageBox.question(self, 'New Project', 'Save current project before creating a new one?', QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
-        if reply == QMessageBox.Save:
-            if not self.sv_p(): return
-        elif reply == QMessageBox.Cancel: return
+        if not self.ask_save('New Project', 'Save current project before creating a new one?'): return
         self.reset_bays(1); self.reset_history()
 
     def add_tmpl(self):
@@ -2982,78 +3212,89 @@ class JackStripApp(QMainWindow):
                 self.update_status()
                 QMessageBox.information(self, 'Success', 'Template deleted successfully!')
 
+    def project_data(self):
+        d = {'app': 'JackStrip', 'version': APP_VERSION.lstrip('V'), 'bays': []}
+        for t in self.bays:
+            c = t.canvas
+            d['bays'].append({
+                'mod': c.panel_model, 'cat': c.category, 'pc': c.ports_count, 'rc': c.rows_count,
+                'lw': c.label_width, 'lh': c.label_height, 'sp': c.spacing, 
+                'cg': c.center_gap, 'sm': c.side_margin, 'tl': c.total_length,
+                'mr': c.right_margin, 'jx': c.jack_x,
+                'conf': c.confidence, 'src': c.conf_source,
+                **{key: getattr(c, attr) for key, attr in self.PROJECT_LIST_KEYS},
+            })
+        return d
+
     def sv_p(self):
-        fp, _ = QFileDialog.getSaveFileName(self, 'Save', '', 'JackStrip project (*.jackstrip)')
-        if fp:
-            d = {'app': 'JackStrip', 'version': APP_VERSION.lstrip('V'), 'bays': []}
-            for t in self.bays:
-                c = t.canvas
-                d['bays'].append({
-                    'mod': c.panel_model, 'cat': c.category, 'pc': c.ports_count, 'rc': c.rows_count,
-                    'lw': c.label_width, 'lh': c.label_height, 'sp': c.spacing, 
-                    'cg': c.center_gap, 'sm': c.side_margin, 'tl': c.total_length,
-                    'mr': c.right_margin, 'jx': c.jack_x,
-                    'conf': c.confidence, 'src': c.conf_source,
-                    **{key: getattr(c, attr) for key, attr in self.PROJECT_LIST_KEYS},
-                })
-            with open(fp, 'w', encoding='utf-8') as f: json.dump(d, f, ensure_ascii=False, indent=4)
-            QMessageBox.information(self, 'Saved', 'Project Saved Successfully!')
+        """Save to the project's own file; the first time, ask for a name."""
+        return self._save_to(self.path) if self.path else self.sv_as()
+
+    def sv_as(self):
+        start = self.path or os.path.join(os.path.dirname(self.recent()[0]) if self.recent() else '', '')
+        fp, _ = QFileDialog.getSaveFileName(self, 'Save', start, 'JackStrip project (*.jackstrip)')
+        return self._save_to(fp) if fp else False
+
+    def _save_to(self, fp):
+        try: write_json(fp, self.project_data())
+        except OSError as e:
+            QMessageBox.critical(self, 'Not saved', f'The project could not be saved:\n{e}\n\nChoose another place with Save as (Ctrl+Shift+S).'); return False
+        self.checkpoint(); self._tag = ''; self.set_file(fp); self.statusBar().showMessage(f'Saved: {fp}', 5000)
+        return True
+
+    def op_p(self, fp=None):
+        if not self.ask_save('Open Project', 'Save current project before opening another?'): return
+        if not fp: fp, _ = QFileDialog.getOpenFileName(self, 'Open', os.path.dirname(self.path or (self.recent() or [''])[0]), 'JackStrip project (*.jackstrip);;All files (*)')
+        if fp and self.load_project(fp): self.set_file(fp); self.statusBar().showMessage(f'Opened: {fp}', 5000)
+
+    def load_project(self, fp):
+        """Read a project file into fresh bays. If it cannot be read, the open project stays as it was and the result is False."""
+        self.checkpoint(); before = self._hist[self._pos]
+        try:
+            with open(fp, 'r', encoding='utf-8') as f: d = json.load(f)
+            bd = d.get('bays', [])
+            if not isinstance(bd, list) or not bd:
+                raise ValueError('The file contains no bays.')
+            skipped = max(0, len(bd) - MAX_BAYS); bd = bd[:MAX_BAYS]   # 🛡️ >20 bays used to raise IndexError
+
+            self.reset_bays(len(bd))
+
+            for i, x in enumerate(bd):
+                t = self.bays[i]; c = t.canvas
+                c.panel_model = safe_str(x.get('mod'), c.panel_model)
+                c.category = safe_str(x.get('cat'), 'Audio')
+                c.ports_count = min(safe_int(x.get('pc'), 48), MAX_PORTS)
+                c.rows_count = min(max(safe_int(x.get('rc'), 2), 1), len(ROWS))
+
+                c.label_width = safe_float(x.get('lw'), 8.46)
+                c.label_height = safe_float(x.get('lh'), 8.0)
+                c.spacing = safe_float(x.get('sp'), 8.5)
+                c.center_gap = safe_float(x.get('cg'), 15.0)
+                c.side_margin = safe_float(x.get('sm'), 10.0)
+                c.total_length = safe_float(x.get('tl'), 438.0)
+                c.right_margin = safe_float(x.get('mr'), c.side_margin)          # not in files before V9.11
+                c.jack_x = clean_jack_x(x.get('jx'), c.ports_count, c.total_length)
+                if x.get('conf') in CONF_LEVELS:
+                    c.confidence, c.conf_source = x['conf'], safe_str(x.get('src'), '')
+                else:                                        # older files: compare with the library template
+                    c.confidence, c.conf_source = derive_confidence(c, self.library)
+
+                if x.get('jx') and not c.jack_x: c.confidence, c.conf_source = 'modified', ''   # damaged position list
+
+                # 🛡️ every per-port list is padded/trimmed to 96 so short or hand-edited files can't crash
+                for key, attr in self.PROJECT_LIST_KEYS:
+                    setattr(c, attr, fit_list(x.get(key, getattr(c, attr)), self._list_default(attr)))
+
+                c.clear_selection(); c.normalize()
+                t.set_model_text(c.panel_model)   # 🛡️ combo now shows the loaded model
+                t.sync_toolbar(); c.update()
+            self.reset_history()
+            if skipped:
+                QMessageBox.warning(self, 'Bays skipped', f'{skipped} bay(s) beyond the {MAX_BAYS}-bay limit were not loaded.')
             return True
-        return False
-
-    def op_p(self):
-        reply = QMessageBox.question(self, 'Open Project', 'Save current project before opening another?', QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
-        if reply == QMessageBox.Save:
-            if not self.sv_p(): return
-        elif reply == QMessageBox.Cancel: return
-
-        fp, _ = QFileDialog.getOpenFileName(self, 'Open', '', 'JackStrip project (*.jackstrip);;All files (*)')
-        if fp:
-            try:
-                with open(fp, 'r', encoding='utf-8') as f: d = json.load(f)
-                bd = d.get('bays', [])
-                if not isinstance(bd, list) or not bd:
-                    raise ValueError('The file contains no bays.')
-                skipped = max(0, len(bd) - MAX_BAYS); bd = bd[:MAX_BAYS]   # 🛡️ >20 bays used to raise IndexError
-
-                self.reset_bays(len(bd))
-
-                for i, x in enumerate(bd):
-                    t = self.bays[i]; c = t.canvas
-                    c.panel_model = safe_str(x.get('mod'), c.panel_model)
-                    c.category = safe_str(x.get('cat'), 'Audio')
-                    c.ports_count = min(safe_int(x.get('pc'), 48), MAX_PORTS)
-                    c.rows_count = min(max(safe_int(x.get('rc'), 2), 1), len(ROWS))
-
-                    c.label_width = safe_float(x.get('lw'), 8.46)
-                    c.label_height = safe_float(x.get('lh'), 8.0)
-                    c.spacing = safe_float(x.get('sp'), 8.5)
-                    c.center_gap = safe_float(x.get('cg'), 15.0)
-                    c.side_margin = safe_float(x.get('sm'), 10.0)
-                    c.total_length = safe_float(x.get('tl'), 438.0)
-                    c.right_margin = safe_float(x.get('mr'), c.side_margin)          # not in files before V9.11
-                    c.jack_x = clean_jack_x(x.get('jx'), c.ports_count, c.total_length)
-                    if x.get('conf') in CONF_LEVELS:
-                        c.confidence, c.conf_source = x['conf'], safe_str(x.get('src'), '')
-                    else:                                        # older files: compare with the library template
-                        c.confidence, c.conf_source = derive_confidence(c, self.library)
-
-                    if x.get('jx') and not c.jack_x: c.confidence, c.conf_source = 'modified', ''   # damaged position list
-
-                    # 🛡️ every per-port list is padded/trimmed to 96 so short or hand-edited files can't crash
-                    for key, attr in self.PROJECT_LIST_KEYS:
-                        setattr(c, attr, fit_list(x.get(key, getattr(c, attr)), self._list_default(attr)))
-
-                    c.clear_selection(); c.normalize()
-                    t.set_model_text(c.panel_model)   # 🛡️ combo now shows the loaded model
-                    t.sync_toolbar(); c.update()
-                self.reset_history()
-                if skipped:
-                    QMessageBox.warning(self, 'Bays skipped', f'{skipped} bay(s) beyond the {MAX_BAYS}-bay limit were not loaded.')
-                QMessageBox.information(self, 'Success', 'Project Loaded Successfully!')
-            except Exception as e:
-                self.checkpoint()                                    # Undo brings the previous project back
-                QMessageBox.critical(self, 'Error', f'Failed to load project:\n{str(e)}')
+        except Exception as e:
+            self.take_back(before)
+            QMessageBox.critical(self, 'Error', f'Failed to load project:\n{str(e)}'); return False
 
     def exp_x(self):
         if not self.bays: return
@@ -3080,12 +3321,10 @@ class JackStripApp(QMainWindow):
         except Exception as e: QMessageBox.critical(self, 'Error', str(e))
 
     def imp_x(self):
-        reply = QMessageBox.question(self, 'Import Excel', 'Importing replaces the current project. Save it first?', QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
-        if reply == QMessageBox.Save:
-            if not self.sv_p(): return
-        elif reply == QMessageBox.Cancel: return
+        if not self.ask_save('Import Excel', 'Importing replaces the current project. Save it first?'): return
         fp, _ = QFileDialog.getOpenFileName(self, 'Import', '', 'Excel (*.xlsx)')
         if not fp: return
+        self.checkpoint(); before = self._hist[self._pos]
         def cell_text(v):
             if _is_blank(v): return ''
             if isinstance(v, float) and v.is_integer(): return str(int(v))   # "12" typed in Excel, not "12.0"
@@ -3144,11 +3383,11 @@ class JackStripApp(QMainWindow):
 
                 c.clear_selection(); c.normalize()
                 t.set_model_text(c.panel_model); t.sync_toolbar(); c.update()
-            self.checkpoint()
+            self.path = None; self.checkpoint(); self.show_title()              # Save must not overwrite the project that was open before
             if skipped:
                 QMessageBox.warning(self, 'Sheets skipped', f'{skipped} sheet(s) beyond the {MAX_BAYS}-bay limit were not imported.')
             QMessageBox.information(self, 'Success', 'Imported!')
-        except Exception as e: self.checkpoint(); QMessageBox.critical(self, 'Error', str(e))
+        except Exception as e: self.take_back(before); QMessageBox.critical(self, 'Error', str(e))
 
     def untrusted_bays(self):
         return [t.canvas for t in self.bays if t.canvas.confidence not in TRUSTED_LEVELS]
@@ -3363,4 +3602,9 @@ if __name__ == '__main__':
     splash.step(0.90, 'Preparing workspace…')
     window.show()
     splash.finish_when_ready(window)
+    def first_steps():                          # after the splash: unsaved work of a crash, else the project that was double-clicked
+        window.offer_recovery()
+        f = next((a for a in sys.argv[1:] if a.lower().endswith('.jackstrip') and os.path.isfile(a)), None)
+        if f and not window.is_dirty(): window.op_p(f)
+    wait = QTimer(window); wait.timeout.connect(lambda: None if splash.isVisible() else (wait.stop(), first_steps())); wait.start(200)
     sys.exit(app.exec())
