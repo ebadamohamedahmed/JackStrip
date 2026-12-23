@@ -18,7 +18,7 @@ ENCRYPTED_DB_FILE = 'patch_templates_library.enc'
 DB_KEY = bytes.fromhex('70eb2084643cb1c291d35021ba5e3d6e5e484b740d6c1982f606c34743c1a038')   # template-library key (fixed: existing libraries must keep opening)
 
 APP_NAME = 'JackStrip PRO'
-APP_VERSION = 'V9.15'
+APP_VERSION = 'V9.16'
 UI_FONT = 'Segoe UI'      # resolved to the best installed UI font in apply_theme()
 
 # 🎨 JackStrip identity — Ink/Slate surfaces, Signal Cyan accent, Tally Amber selection (see branding/BRAND.md)
@@ -998,6 +998,92 @@ VERIFIED_TEMPLATES.update({
         _avp(24, 2, 'Audio', 0.625, 16.624, 0.85, 1.125, 'AP-A224E2',
              'AP-A224E2, TP-A224E2'),
 })
+# ✅ AVP panels from the AVP catalogue AMS25 v1.1 (added V9.16, 23-12-2026)
+# Source: "Designation Layouts" pages of the catalogue PDF; every value is printed on the page in inches. For every layout
+#   2 x first jack + (N - 1) x pitch = strip length within 0.2 mm, so the printed numbers agree with each other.
+# Not added: RPT "Even Spaced" full enclosure / umbilical bantam. The catalogue prints 0.328 / 0.792 in, AVP's own DXF 248E1-B-AP-TP-DD
+#   prints 0.34 / 0.51 in for AP-B248E1. Also not added: 4x48 micro (three strip heights), 1x8 modular (cell width not printed).
+_DP = 'One label covers the TX and REC jacks of a circuit; the first position is the middle of the pair. '
+def _avp_cat(ch, rows, cat, pitch_in, strip_in, height_in, first_in, page, models, note=''):
+    p, s = round(pitch_in * 25.4, 4), round(strip_in * 25.4, 3)
+    lw = min(p, int((s - (ch - 1) * p) * 10) / 10)              # end labels must stay on the strip
+    return {'ports': ch, 'rows': rows, 'category': cat, 'label_width': lw, 'label_height': round(height_in * 25.4, 2), 'spacing': p,
+            'total_length': s, 'center_gap': 0.0, 'side_margin': round((s - ch * p) / 2, 4),
+            'source': (f'AVP catalogue AMS25 v1.1, page {page}, Designation Layouts, printed values: pitch {pitch_in:g} in, strip '
+                       f'{strip_in:g} x {height_in:g} in, first position {first_in:g} in from the strip end. {note}Fits {models}. '
+                       f'label_width={"pitch" if lw == p else "what fits the strip ends"} is derived.'),
+            'verified': True}
+
+def _avp_stereo(strip_in, height_in, first_in, page, models):
+    """Bantam 48-way in 24 pairs: 0.312 in inside a pair, 0.682 in from pair to pair."""
+    x = [round((first_in + 0.682 * (i // 2) + 0.312 * (i % 2)) * 25.4, 3) for i in range(48)]
+    s, lw = round(strip_in * 25.4, 3), 7.92
+    return {'ports': 48, 'rows': 2, 'category': 'Audio', 'label_width': lw, 'label_height': round(height_in * 25.4, 2),
+            'spacing': round(0.341 * 25.4, 4), 'total_length': s, 'center_gap': 0.0, 'side_margin': round(x[0] - lw / 2, 3),
+            'right_margin': round(s - x[-1] - lw / 2, 3), 'jack_x': x,
+            'source': (f'AVP catalogue AMS25 v1.1, page {page}, Bantam Designation Layouts "Stereo Spaced", printed values: 0.312 in inside a '
+                       f'pair, 0.682 in pair to pair, strip {strip_in:g} x {height_in:g} in, first jack {first_in:g} in from the strip end. '
+                       f'Fits {models}. label_width=smallest jack distance is derived.'),
+            'verified': True}
+
+VERIFIED_TEMPLATES.update({
+    'AVP Mini-WECO 2x32 1RU (AV-D232E1)':    _avp_cat(32, 2, 'Video', 0.5, 17.5, 0.328, 1.0, 9, 'AV-D232E1'),
+    'AVP Mini-WECO 2x32 1.5RU (AV-D232E15)': _avp_cat(32, 2, 'Video', 0.5, 17.5, 0.634, 1.0, 9, 'AV-D232E15'),
+    'AVP Mini-WECO 2x32 2RU (AV-D232E2)':    _avp_cat(32, 2, 'Video', 0.5, 17.5, 0.864, 1.0, 9, 'AV-D232E2'),
+    'AVP Mini-WECO 2x34 1RU (AV-D234E1)':    _avp_cat(34, 2, 'Video', 0.5, 17.5, 0.328, 0.5, 9, 'AV-D234E1'),
+    'AVP Mini-WECO 2x34 1.5RU (AV-D234E15)': _avp_cat(34, 2, 'Video', 0.5, 17.5, 0.634, 0.5, 9, 'AV-D234E15'),
+    'AVP Mini-WECO 2x34 2RU (AV-D234E2)':    _avp_cat(34, 2, 'Video', 0.5, 17.5, 0.864, 0.5, 9, 'AV-D234E2'),
+    'AVP Micro video 2x48 2RU (AV-K248E2)':  _avp_cat(48, 2, 'Video', 0.34, 17.5, 1.0, 0.76, 8, 'AV-K248E2'),
+    'AVP RGB jackfield 2x8 circuits 2RU (VJF-RGB-2)':
+        _avp_cat(8, 2, 'Video', 2.05, 17.0, 0.568, 1.325, 8, 'VJF-RGB-2, VPP-24K-RGB-2',
+                 'One label covers the R, G and B jacks of a circuit (first jack 0.7 in, G 0.625 in further). '),
+    'AVP Longframe RPT 2x24 1RU (AP-A224E1)':    _avp_cat(24, 2, 'Audio', 0.625, 17.0, 0.262, 1.313, 15, 'AP-A224E1'),
+    'AVP Longframe RPT 2x26 1RU (AP-A226E1)':    _avp_cat(26, 2, 'Audio', 0.625, 17.0, 0.262, 0.688, 15, 'AP-A226E1'),
+    'AVP Longframe RPT 2x24 1.5RU (AP-A224E15)': _avp_cat(24, 2, 'Audio', 0.625, 17.0, 0.568, 1.313, 15, 'AP-A224E15'),
+    'AVP Longframe RPT 2x26 1.5RU (AP-A226E15)': _avp_cat(26, 2, 'Audio', 0.625, 17.0, 0.568, 0.688, 15, 'AP-A226E15'),
+    'AVP Longframe RPT 2x26 2RU (AP-A226E2)':    _avp_cat(26, 2, 'Audio', 0.625, 16.624, 0.864, 0.5, 15, 'AP-A226E2'),
+    'AVP Bantam 2x48 stereo-spaced 1RU (AP-B248S1)':    _avp_stereo(17.0, 0.34, 0.501, 18, 'AP-B248S1'),
+    'AVP Bantam 2x48 stereo-spaced 1.5RU (AP-B248S15)': _avp_stereo(17.0, 0.634, 0.501, 18, 'AP-B248S15'),
+    'AVP Bantam 2x48 stereo-spaced 2RU (AP-B248S2)':    _avp_stereo(16.624, 0.864, 0.313, 18, 'AP-B248S2'),
+    'AVP Bantam 2x48 stereo-spaced 1RU, 444.5 mm strip (AM/AU-B248S1)':    _avp_stereo(17.5, 0.34, 0.751, '19 and 28', 'AM/AU-B248S1'),
+    'AVP Bantam 2x48 stereo-spaced 1.5RU, 444.5 mm strip (AM/AU-B248S15)': _avp_stereo(17.5, 0.634, 0.751, '19 and 28', 'AM/AU-B248S15'),
+    'AVP Bantam 2x48 stereo-spaced 2RU, 444.5 mm strip (AM/AU-B248S2)':    _avp_stereo(17.5, 0.864, 0.751, '19 and 28', 'AM/AU-B248S2'),
+    'AVP Morph Bantam 2x48 even-spaced 1RU (AM-B248E1)':    _avp_cat(48, 2, 'Audio', 0.34, 17.5, 0.34, 0.76, 28, 'AM-B248E1'),
+    'AVP Morph Bantam 2x48 even-spaced 1.5RU (AM-B248E15)': _avp_cat(48, 2, 'Audio', 0.34, 17.5, 0.634, 0.76, 28, 'AM-B248E15'),
+    'AVP Morph Bantam 2x48 even-spaced 2RU (AM-B248E2)':    _avp_cat(48, 2, 'Audio', 0.34, 17.5, 0.864, 0.76, 28, 'AM-B248E2'),
+    'AVP Datapatch RS422 1x16 1RU (JR-16)': _avp_cat(16, 1, _ND, 1.054, 17.0, 0.568, 0.595, 43, 'JR-16, JR-16N', _DP),
+    'AVP Datapatch RS422 2x16 2RU (JR-32)': _avp_cat(16, 2, _ND, 1.046, 16.624, 0.8, 0.469, 43, 'JR-32, JR-32N', _DP),
+    'AVP Datapatch RS422 2x24 2RU (JR-48)': _avp_cat(24, 2, _ND, 0.682, 16.624, 0.8, 0.469, 43, 'JR-48, JR-48N', _DP),
+    'AVP Universal bulkhead 1x12 1RU (WK-U112E1)':         _avp_cat(12, 1, _BNC, 1.438, 17.0, 0.413, 0.594, 49, 'WK-U112E1-Z'),
+    'AVP Universal bulkhead 2x12 2RU / 3RU (WK-U212E2/E3)': _avp_cat(12, 2, _BNC, 1.438, 17.0, 0.413, 0.594, 49, 'WK-U212E2-Z, WK-U212E3-Z'),
+    'AVP Universal bulkhead 1x16 1RU (WK-U116E1)':         _avp_cat(16, 1, _BNC, 1.063, 17.0, 0.413, 0.528, 49, 'WK-U116E1-Z'),
+    'AVP Universal bulkhead 2x16 2RU / 3RU (WK-U216E2/E3)': _avp_cat(16, 2, _BNC, 1.063, 17.0, 0.413, 0.528, 49, 'WK-U216E2-Z, WK-U216E3-Z'),
+    'AVP Modular bulkhead 1x6 2RU (WK-MSB106E2)':
+        _avp_cat(6, 1, _BNC, 2.65, 17.226, 0.413, 1.988, 52, 'WK-MSB106E2-Z, WK-M3B106E2-Z, WK-M3B106E2-Z-180',
+                 'The page prints 0.663 in from the strip end to the first cell. '),
+})
+# ✅ Argosy (added V9.16, 23-12-2026): "Designation Strip" PDFs linked on argosycable.com, dimensions printed in mm on the drawings.
+#   16-way: 1.10 + 16 x 26.80 + 15 x 0.20 + 1.10 = 434; 20-way: 434 printed; 24-way: 1.10 + 24 x 17.80 + 23 x 0.20 + 1.10 = 434.
+#   The three strips are drawn at the same length, and the pitches measured on the drawings are 27.0, 21.7 and 18.0 mm.
+def _argosy(ch, pitch, first, note):
+    return {'ports': ch, 'rows': 1, 'category': _BNC, 'label_width': pitch, 'label_height': 8.0, 'spacing': pitch, 'total_length': 434.0,
+            'center_gap': 0.0, 'side_margin': round((434.0 - ch * pitch) / 2, 3),
+            'source': (f'Argosy drawing 00163 rev A "BNC Term" (argosycable.com, Designation Strip of F-type panel 100540), {ch}-way sheet: '
+                       f'{note}, strip 8 mm high with 6 mm text cells, length 434 mm; first position {first:g} mm. '
+                       f'Check the strip length of your panel: older Argosy panels may differ.'),
+            'verified': True}
+
+VERIFIED_TEMPLATES.update({
+    'Argosy BNC / F termination panel 1x16, 434 mm strip': _argosy(16, 27.0, 14.5, 'cells 26.80 mm, 0.20 mm lines'),
+    'Argosy BNC / F termination panel 1x20, 434 mm strip': _argosy(20, 21.68, 11.0, 'pitch 21.68 mm'),
+    'Argosy BNC / F termination panel 1x24, 434 mm strip (100540)': _argosy(24, 18.0, 10.0, 'pitch 18 mm'),
+    'Argosy B-gauge audio jackfield 2x32 1U (103944)': {
+        'ports': 32, 'rows': 2, 'category': 'Audio', 'label_width': 13.198, 'label_height': 6.0, 'spacing': 13.198, 'total_length': 438.0,
+        'center_gap': 0.0, 'side_margin': round((438.0 - 32 * 13.198) / 2, 3),
+        'source': 'Argosy "Designation Strip" drawing of panel 103944 (argosycable.com), printed values: strip 438.0 x 6.0 mm, '
+                  'pitch 13.198 mm, 14.4 mm from the strip end to the first jack. label_width=pitch is derived.',
+        'verified': True},
+})
 # 📏 MEASURED ON MANUFACTURER DRAWINGS (added V9.12, 23-12-2026) — some values are not printed as numbers, so NOT "manufacturer".
 # Neutrik NYS-SPP-L1: neutrik.com DXF nys-spp-l1-2.dxf (front view, scale 0.616 from the printed 483 mm width): jack circles
 #   11.088 units apart = 18.000 mm; label recess between the vertical lines 99.2001 and 364.3567 = 430.45 mm, 6.06 mm high;
@@ -1118,6 +1204,8 @@ def _build_product_index():
             for item in m.group(1).split(','):                    # "AJ/AM/AU-A224E1" → AJ-A224E1, AM-A224E1, AU-A224E1
                 pre, _, model = item.strip().partition('-')
                 out += [(f'{x}-{model}', name, None) for x in pre.split('/')]
+        elif name.startswith('Argosy '):
+            out += [(c, name, None) for c in re.findall(r'\((\d{6})\)', name)]
     return out
 
 PRODUCT_INDEX = _build_product_index()          # (product code, template name, rows or None)
@@ -1509,6 +1597,9 @@ class FineTuneDialog(QDialog):
         if not can_save_library: self.chk_lib.setToolTip('Factory templates are protected; changes apply to this bay only.')
         form.addRow('Data confidence:', self.conf_combo); form.addRow('Source / notes:', self.src_edit); form.addRow('', self.chk_lib)
         self._orig = (w_val, h_val, p_val, g_val, m_val, r_val)
+        self._spins = (self.w_spin, self.h_spin, self.p_spin, self.g_spin, self.m_spin, self.r_spin)
+        for sp, v in zip(self._spins, self._orig): sp.setDecimals(3); sp.setValue(v)
+        self._shown = tuple(sp.value() for sp in self._spins)        # what the fields show before any edit
         layout.addLayout(form)
         for sp in (self.w_spin, self.h_spin, self.p_spin, self.g_spin, self.m_spin, self.r_spin): sp.setSuffix(' mm')
         layout.setContentsMargins(16, 16, 16, 16); layout.setSpacing(12); form.setSpacing(10)
@@ -1518,8 +1609,13 @@ class FineTuneDialog(QDialog):
         btns.accepted.connect(self.accept); btns.rejected.connect(self.reject)
         layout.addWidget(btns)
 
-    def get_values(self):
-        return self.w_spin.value(), self.h_spin.value(), self.p_spin.value(), self.g_spin.value(), self.m_spin.value()
+    def _exact(self, i):
+        """Field i, or the stored value with all its decimals if the field was not edited."""
+        v = self._spins[i].value()
+        return self._orig[i] if v == self._shown[i] else v
+
+    def get_values(self): return tuple(self._exact(i) for i in range(5))
+    def right_value(self): return self._exact(5)
 
     def accept(self):
         w, h, p, g, m = self.get_values()
@@ -1530,7 +1626,7 @@ class FineTuneDialog(QDialog):
                                     f'Make the label width at most {lim:.2f} mm.')
                 return
             return super().accept()
-        m = min(m, self.r_spin.value())
+        m = min(m, self.right_value())
         over = edge_overhang(p, w, m)
         if over > 0.005:
             QMessageBox.warning(self, 'End labels off the strip',
@@ -1541,8 +1637,8 @@ class FineTuneDialog(QDialog):
 
     def changed(self):
         if self.jack_x:                                # only width and height can be edited; the other fields are rounded displays
-            return any(abs(a - b) > 0.0051 for a, b in zip((self.w_spin.value(), self.h_spin.value()), self._orig))
-        return any(abs(a - b) > 0.0049 for a, b in zip((*self.get_values(), self.r_spin.value()), self._orig))
+            return self.get_values()[:2] != self._orig[:2]
+        return (*self.get_values(), self.right_value()) != self._orig
 
     def result_confidence(self):
         """Level after editing: user-confirmed measurement, untouched original, or 'modified'."""
@@ -2045,8 +2141,8 @@ class SingleBayTab(QWidget):
             w, h, p, g, m = d.get_values()
             c.label_width, c.label_height, c.spacing, c.center_gap, c.side_margin = w, h, p, g, m
             if not c.jack_x:
-                c.right_margin = d.r_spin.value()
-                c.total_length = round((c.ports_count * p) + g + m + c.right_margin, 1)
+                c.right_margin = d.right_value()
+                if d.changed(): c.total_length = round((c.ports_count * p) + g + m + c.right_margin, 3)
             c.confidence, c.conf_source = d.result_confidence()
             if custom and d.chk_lib.isChecked():
                 t = self.library[c.panel_model]

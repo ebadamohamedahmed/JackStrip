@@ -309,7 +309,7 @@ def test_v911_neutrik_templates():
 
 
 def test_v912_avp_templates():
-    avp = {k: v for k, v in M.VERIFIED_TEMPLATES.items() if k.startswith('AVP')}
+    avp = {k: v for k, v in M.VERIFIED_TEMPLATES.items() if k.startswith('AVP') and '.dxf' in v['source']}
     assert len(avp) == 15
     # strip end -> first jack as printed on the drawings (inches)
     for n, first in (('AVP WECO / longframe 2x26 1RU (E1)', .938), ('AVP WECO / longframe 2x28 2RU (E2)', .4625),
@@ -495,7 +495,7 @@ def test_three_strip_panels():
 def test_mosses_mitchell_templates():
     """19 layouts; first-jack distances as printed on Canford's DWG templates, strip ends symmetric."""
     mm = {n: t for n, t in M.VERIFIED_TEMPLATES.items() if n.startswith('Mosses & Mitchell')}
-    assert len(mm) == 19 and len(M.VERIFIED_TEMPLATES) == 126 and len(M.PUBLIC_NAMES) == 131
+    assert len(mm) == 19 and len(M.VERIFIED_TEMPLATES) == 160 and len(M.PUBLIC_NAMES) == 165
     first = {'2x20': (19.05, 20.55), '2x24': (19.01, 20.51), '2x26': (19.0, 20.5), '2x32': (16.0, 17.5), '40-way': (8.37, 12.37),
              '48-way mono': (7.73, 11.73), '2x48 mono': (10.55, 14.55), '2x48 stereo': (7.58, 11.58)}
     first.update({'20-way, 8': (17.85,), '24-way, 8': (17.81,), '26-way, 8': (17.8,)})
@@ -539,10 +539,40 @@ def test_v914_canford_panels():
 
 
 
+def test_v916_avp_catalogue_and_argosy():
+    """34 panels: labels stay on the strip, both ends equal, first jack as printed, A4 halves fit, Adjust + OK changes nothing."""
+    ts = {n: t for n, t in M.VERIFIED_TEMPLATES.items() if 'AMS25' in t['source'] or n.startswith('Argosy')}
+    assert len(ts) == 34
+    first = {'(AV-D232E2)': 25.4, '(AV-D234E1)': 12.7, '(AV-K248E2)': 19.304, '(AP-A226E1)': 17.475, '(AP-B248S2)': 7.95, '(AM/AU-B248S1)': 19.075,
+             '(JR-32)': 11.91, '(WK-U112E1)': 15.09, '(WK-U116E1)': 13.41, '1x16, 434': 14.5, '1x20, 434': 11.0, '(100540)': 10.0, '(103944)': 14.4}
+    w = _window(); tab = w.bays[0]; c = tab.canvas; seen = set()
+    for n, t in ts.items():
+        tab.cmb_mod.setCurrentText(n); APP.processEvents()
+        assert c.panel_model == n and c.confidence == 'manufacturer' and not w.untrusted_bays(), n
+        e = [c.label_edges(i) for i in range(c.ports_count)]
+        assert e[0][0] >= -0.05 and e[-1][1] <= c.strip_mm() + 0.05 and all(a[1] <= b[0] + 0.006 for a, b in zip(e, e[1:])), n
+        assert abs(c.jack_mm(0) - (c.strip_mm() - c.jack_mm(c.ports_count - 1))) < 0.02, n
+        for k, v in first.items():
+            if k in n: assert abs(c.jack_mm(0) - v) < 0.1, (n, c.jack_mm(0)); seen.add(k)
+        m = c.ports_count // 2; assert max(c.part_mm(0, m)[1], c.part_mm(m, c.ports_count)[1]) < 280, n
+        d = M.FineTuneDialog(c.label_width, c.label_height, c.spacing, c.center_gap, c.side_margin, w, confidence=c.confidence,
+                             source=c.conf_source, right_margin=c.right_margin, jack_x=c.jack_x, total=c.total_length)
+        assert not d.changed() and d.result_confidence()[0] == 'manufacturer', n
+        assert d.get_values() == (c.label_width, c.label_height, c.spacing, c.center_gap, c.side_margin), n
+    assert seen == set(first)
+    d = M.FineTuneDialog(15.875, 6.65, 15.875, 0.0, 31.75, w, confidence='manufacturer', source='x', right_margin=31.75)
+    assert not d.changed(); d.p_spin.setValue(15.9); assert d.changed() and d.get_values()[2] == 15.9 and d.get_values()[0] == 15.875
+    s = ts['AVP Bantam 2x48 stereo-spaced 1RU (AP-B248S1)']['jack_x']
+    assert abs(s[1] - s[0] - 7.925) < 0.002 and abs(s[2] - s[0] - 17.323) < 0.002
+    f = lambda q: M.find_panels(q, dict(M.DEFAULT_TEMPLATES))[0][0]
+    assert f('JR-48N') == 'AVP Datapatch RS422 2x24 2RU (JR-48)' and '(100540)' in f('100540') and 'AM/AU-B248S1)' in f('AU-B248S1')
+    w.close()
+
+
 def test_find_panel():
     """Product codes point at existing templates; search ranks exact codes first; using a code sets the product's rows."""
     ix = M.PRODUCT_INDEX; lib = dict(M.DEFAULT_TEMPLATES)
-    assert len({c for c, _, _ in ix}) == 900 and all(n in lib for _, n, _ in ix) and len(set(ix)) == len(ix)
+    assert len({c for c, _, _ in ix}) == 943 and all(n in lib for _, n, _ in ix) and len(set(ix)) == len(ix)
     assert all(rows is None or 1 <= rows <= 6 for _, _, rows in ix)
     f = lambda q: M.find_panels(q, lib)
     bnc = 'Canford BNC / DIN 1.0/2.3 / Micro BNC panel 16-way, 27.53 mm (48-4741)'

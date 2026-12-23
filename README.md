@@ -3,7 +3,7 @@
 </p>
 
 <p align="center"><b>Design and print patchbay designation strips that line up with the jacks — at true size.</b><br>
-PRO · V9.15 · Ebada Broadcast Edition · Windows</p>
+PRO · V9.16 · Ebada Broadcast Edition · Windows</p>
 
 <p align="center">
   <a href="https://github.com/ebadamohamedahmed/JackStrip/releases/latest"><b>⬇ Download for Windows</b></a> ·
@@ -33,7 +33,7 @@ Built for broadcast work: OB vans, MCRs and studio jackfields.
 **Windows may show "Windows protected your PC".** The EXE is not code-signed, so SmartScreen does not know its publisher.
 Download it only from the releases page above and compare its SHA-256 with the `.sha256` file next to it:
 ```powershell
-Get-FileHash .\JackStrip_V9.15.exe
+Get-FileHash .\JackStrip_V9.16.exe
 ```
 If the two values are the same, choose **More info → Run anyway**. If they differ, delete the file. You can also
 [run it from source](#run-from-source).
@@ -47,15 +47,15 @@ If the two values are the same, choose **More info → Run anyway**. If they dif
   calibration line is printed on every page; long panels are split into left/right halves that each fit
   their own cut line.
 - **Templates** — factory templates (TT/Bantam, BNC, Mini-WECO, 12G) plus your own custom panels;
-  **126 models with manufacturer dimensions** — Canare patchbays and jack panels, Canford MUSA, BNC, XLR, RJ45, fibre and tailboard panels, Mosses & Mitchell B-gauge / bantam, Bittree TT / Mini-WECo / keystone, Neutrik / Rean, AVP (see below), plus Neutrik NYS-SPP-L1 and Switchcraft StudioPatch 9625 measured on the makers' drawings.
+  **160 models with manufacturer dimensions** — Canare patchbays and jack panels, Canford MUSA, BNC, XLR, RJ45, fibre and tailboard panels, Mosses & Mitchell B-gauge / bantam, Bittree TT / Mini-WECo / keystone, Neutrik / Rean, AVP, Argosy (see below), plus Neutrik NYS-SPP-L1 and Switchcraft StudioPatch 9625 measured on the makers' drawings.
 - **Template library kept next to the program** — your custom templates are found however the app is started
   (double-clicked project, shortcut, other folder); the previous library is kept as `.bak` on every save.
 - **Editing** — per-label text, font, size (auto-fit or points), bold/italic, top colour bar, one- or
   two-line labels, merge/split (never across a centre gap), up to 20 bays per project.
 - **Live preview** — rack-style front view with hover tooltips, overflow warnings (red dashed) and
   a dimension read-out.
-- **Find a panel by product code** — **🔎 Find panel** (Ctrl+F): type `48-4741`, `AV-C224E1`, or words such as `bantam 2x48`. 900 product codes
-  of Canford, Mosses & Mitchell and AVP lead to the right template, and a Canford code also sets the number of rows of that product.
+- **Find a panel by product code** — **🔎 Find panel** (Ctrl+F): type `48-4741`, `AV-C224E1`, or words such as `bantam 2x48`. 943 product codes
+  of Canford, Mosses & Mitchell, AVP and Argosy lead to the right template, and a Canford code also sets the number of rows of that product.
 - **Excel round-trip** — export/import all bays and parameters (`.xlsx`).
 - **Projects** — `.jackstrip` files (JSON).
 - **Portable EXE** — single file, branded splash while it starts.
@@ -264,6 +264,54 @@ the product pages of avpbroadcast.com), in inches. The strips have two 3.17 mm s
 | AVP Bantam 2x48 2RU (AP/TP-B248E2) | 48 | 2 | 8.3312 | 422.25 × 21.79 | 248E2-B-AP-TP-DD |
 | AVP Longframe RPT 2x24 2RU (AP/TP-A224E2) | 24 | 2 | 15.875 | 422.25 × 21.59 | AP-A224E2 |
 
+**From the AVP catalogue AMS25 v1.1** ("Designation Layouts" pages, values printed in inches). In every layout first position and pitch add up
+to the printed strip length within 0.2 mm. The "even spaced" RPT bantam panels are not added: the catalogue and AVP's own DXF print different
+first-jack distances for them.
+
+| Model in JackStrip | Per row | Rows | Pitch (mm) | First position (mm) | Strip (mm) |
+|---|---|---|---|---|---|
+| AVP Mini-WECO 2x32 1RU (AV-D232E1) | 32 | 2 | 12.7 | 25.40 | 444.5 × 8.33 |
+| AVP Mini-WECO 2x32 1.5RU (AV-D232E15) | 32 | 2 | 12.7 | 25.40 | 444.5 × 16.1 |
+| AVP Mini-WECO 2x32 2RU (AV-D232E2) | 32 | 2 | 12.7 | 25.40 | 444.5 × 21.95 |
+| AVP Mini-WECO 2x34 1RU (AV-D234E1) | 34 | 2 | 12.7 | 12.70 | 444.5 × 8.33 |
+| AVP Mini-WECO 2x34 1.5RU (AV-D234E15) | 34 | 2 | 12.7 | 12.70 | 444.5 × 16.1 |
+| AVP Mini-WECO 2x34 2RU (AV-D234E2) | 34 | 2 | 12.7 | 12.70 | 444.5 × 21.95 |
+| AVP Micro video 2x48 2RU (AV-K248E2) | 48 | 2 | 8.636 | 19.30 | 444.5 × 25.4 |
+| AVP RGB jackfield 2x8 circuits 2RU (VJF-RGB-2) | 8 | 2 | 52.07 | 33.66 | 431.8 × 14.43 |
+| AVP Longframe RPT 2x24 1RU (AP-A224E1) | 24 | 2 | 15.875 | 33.34 | 431.8 × 6.65 |
+| AVP Longframe RPT 2x26 1RU (AP-A226E1) | 26 | 2 | 15.875 | 17.46 | 431.8 × 6.65 |
+| AVP Longframe RPT 2x24 1.5RU (AP-A224E15) | 24 | 2 | 15.875 | 33.34 | 431.8 × 14.43 |
+| AVP Longframe RPT 2x26 1.5RU (AP-A226E15) | 26 | 2 | 15.875 | 17.46 | 431.8 × 14.43 |
+| AVP Longframe RPT 2x26 2RU (AP-A226E2) | 26 | 2 | 15.875 | 12.69 | 422.25 × 21.95 |
+| AVP Bantam 2x48 stereo-spaced 1RU (AP-B248S1) | 48 | 2 | 7.92 / 9.40 | 12.72 | 431.8 × 8.64 |
+| AVP Bantam 2x48 stereo-spaced 1.5RU (AP-B248S15) | 48 | 2 | 7.92 / 9.40 | 12.72 | 431.8 × 16.1 |
+| AVP Bantam 2x48 stereo-spaced 2RU (AP-B248S2) | 48 | 2 | 7.92 / 9.40 | 7.95 | 422.25 × 21.95 |
+| AVP Bantam 2x48 stereo-spaced 1RU, 444.5 mm strip (AM/AU-B248S1) | 48 | 2 | 7.92 / 9.40 | 19.07 | 444.5 × 8.64 |
+| AVP Bantam 2x48 stereo-spaced 1.5RU, 444.5 mm strip (AM/AU-B248S15) | 48 | 2 | 7.92 / 9.40 | 19.07 | 444.5 × 16.1 |
+| AVP Bantam 2x48 stereo-spaced 2RU, 444.5 mm strip (AM/AU-B248S2) | 48 | 2 | 7.92 / 9.40 | 19.07 | 444.5 × 21.95 |
+| AVP Morph Bantam 2x48 even-spaced 1RU (AM-B248E1) | 48 | 2 | 8.636 | 19.30 | 444.5 × 8.64 |
+| AVP Morph Bantam 2x48 even-spaced 1.5RU (AM-B248E15) | 48 | 2 | 8.636 | 19.30 | 444.5 × 16.1 |
+| AVP Morph Bantam 2x48 even-spaced 2RU (AM-B248E2) | 48 | 2 | 8.636 | 19.30 | 444.5 × 21.95 |
+| AVP Datapatch RS422 1x16 1RU (JR-16) | 16 | 1 | 26.772 | 15.11 | 431.8 × 14.43 |
+| AVP Datapatch RS422 2x16 2RU (JR-32) | 16 | 2 | 26.568 | 11.86 | 422.25 × 20.32 |
+| AVP Datapatch RS422 2x24 2RU (JR-48) | 24 | 2 | 17.323 | 11.91 | 422.25 × 20.32 |
+| AVP Universal bulkhead 1x12 1RU (WK-U112E1) | 12 | 1 | 36.525 | 15.01 | 431.8 × 10.49 |
+| AVP Universal bulkhead 2x12 2RU / 3RU (WK-U212E2/E3) | 12 | 2 | 36.525 | 15.01 | 431.8 × 10.49 |
+| AVP Universal bulkhead 1x16 1RU (WK-U116E1) | 16 | 1 | 27 | 13.40 | 431.8 × 10.49 |
+| AVP Universal bulkhead 2x16 2RU / 3RU (WK-U216E2/E3) | 16 | 2 | 27 | 13.40 | 431.8 × 10.49 |
+| AVP Modular bulkhead 1x6 2RU (WK-MSB106E2) | 6 | 1 | 67.31 | 50.50 | 437.54 × 10.49 |
+
+### Argosy
+Dimensions printed on the **Designation Strip** PDFs linked on argosycable.com. The 434 mm strips are on the drawing "BNC Term", linked from
+F-type panel 100540; measure the strip of an older Argosy panel before printing.
+
+| Model in JackStrip | Per row | Rows | Pitch (mm) | First position (mm) | Strip (mm) |
+|---|---|---|---|---|---|
+| Argosy BNC / F termination panel 1x16, 434 mm strip | 16 | 1 | 27 | 14.50 | 434 × 8 |
+| Argosy BNC / F termination panel 1x20, 434 mm strip | 20 | 1 | 21.68 | 11.04 | 434 × 8 |
+| Argosy BNC / F termination panel 1x24, 434 mm strip (100540) | 24 | 1 | 18 | 10.00 | 434 × 8 |
+| Argosy B-gauge audio jackfield 2x32 1U (103944) | 32 | 2 | 13.198 | 14.43 | 438 × 6 |
+
 ## Measured on manufacturer drawings (📏)
 The maker's drawing was used, but some values are not printed as numbers, so these are marked 📏 Measured, not ✅.
 Print one test strip and compare it with the panel first.
@@ -292,12 +340,12 @@ or double-click `run_from_source.bat`.
 build_exe.bat
 ```
 
-Produces `dist\JackStrip_V9.15.exe` (PyInstaller, single file, icon and splash from `assets/`).
+Produces `dist\JackStrip_V9.16.exe` (PyInstaller, single file, icon and splash from `assets/`).
 If the bootloader splash can't be built on your Python, the script rebuilds without it automatically.
 
-**Two editions, one source.** `build_exe.bat` builds the public edition: named panels only (131 models). To build a private edition
+**Two editions, one source.** `build_exe.bat` builds the public edition: named panels only (165 models). To build a private edition
 with your own panels built in, put them in a JSON file (same fields as in `main.py`) outside the repository and run
-`build_local.bat "C:\path\local_templates.json"`; the result is `dist\JackStrip_V9.15_LOCAL.exe`. Do not publish that EXE.
+`build_local.bat "C:\path\local_templates.json"`; the result is `dist\JackStrip_V9.16_LOCAL.exe`. Do not publish that EXE.
 
 ## Tests
 ```bat
@@ -349,8 +397,8 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 - **معايرة الطابعة:** صفحة مسطرة 200×150 مم، تقيسها وتُدخل القياس، فتُصحَّح كل طباعة لاحقة على نفس الطابعة.
 - **درجة الثقة لكل قالب:** ✅ بيانات المصنّع · 📏 مقاس (مع المصدر) · ⚠️ تقديري · ✏️ معدّل، مع تحذير قبل طباعة أبعاد غير مؤكدة.
 - **طباعة دقيقة:** الخانات تتبع خطوة الجاكات الفعلية والفجوة الوسطى والهوامش، مع خط معايرة 10 سم في كل صفحة.
-- **قوالب موثّقة:** 126 موديلاً بأبعاد من الشركة المصنّعة أو من قوالب Canford الرسمية (Canare ولوحات Canford من نوع MUSA وBNC وXLR وRJ45 وFibre وTailboard و Mosses & Mitchell و Bittree و Neutrik / Rean و AVP)، إضافة إلى قوالبك الخاصة.
-- **البحث برقم المنتج:** زر **🔎 Find panel** (Ctrl+F). اكتب `48-4741` أو `AV-C224E1` أو كلمات مثل `bantam 2x48`. يصل 900 رقم منتج من Canford و Mosses & Mitchell و AVP إلى القالب المناسب، ويضبط رقم Canford عدد صفوف المنتج أيضًا.
+- **قوالب موثّقة:** 160 موديلاً بأبعاد من الشركة المصنّعة أو من قوالب Canford الرسمية (Canare ولوحات Canford من نوع MUSA وBNC وXLR وRJ45 وFibre وTailboard و Mosses & Mitchell و Bittree و Neutrik / Rean و AVP و Argosy)، إضافة إلى قوالبك الخاصة.
+- **البحث برقم المنتج:** زر **🔎 Find panel** (Ctrl+F). اكتب `48-4741` أو `AV-C224E1` أو كلمات مثل `bantam 2x48`. يصل 943 رقم منتج من Canford و Mosses & Mitchell و AVP و Argosy إلى القالب المناسب، ويضبط رقم Canford عدد صفوف المنتج أيضًا.
 - **مكتبة القوالب بجانب البرنامج:** تظهر قوالبك مهما كانت طريقة فتح البرنامج، مع نسخة احتياطية `.bak` عند كل حفظ.
 - **تحرير سهل:** نص وخط ولون ودمج وتقسيم لكل ملصق، حتى 20 لوحة في المشروع الواحد.
 - **Excel:** تصدير واستيراد كامل للبيانات.
@@ -359,7 +407,7 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 **للتشغيل من الكود:** `pip install -r requirements.txt` ثم `python main.py`
 **لبناء ملف EXE:** شغّل `build_exe.bat`، وسيظهر الملف في مجلد `dist`.
 
-**نسختان من كود واحد:** ينتج `build_exe.bat` النسخة العامة، وفيها لوحات معروفة الشركة والموديل فقط (131 موديلاً). ولنسخة خاصة بقوالبك شغّل `build_local.bat "مسار ملف local_templates.json"`، فينتج `JackStrip_V9.15_LOCAL.exe`. لا تنشر هذه النسخة.
+**نسختان من كود واحد:** ينتج `build_exe.bat` النسخة العامة، وفيها لوحات معروفة الشركة والموديل فقط (165 موديلاً). ولنسخة خاصة بقوالبك شغّل `build_local.bat "مسار ملف local_templates.json"`، فينتج `JackStrip_V9.16_LOCAL.exe`. لا تنشر هذه النسخة.
 **الترخيص:** MIT — مجاني للاستخدام والتعديل والتوزيع (حتى تجارياً) بشرط إبقاء نص الترخيص واسم صاحب الحقوق. انظر `LICENSE` و `THIRD_PARTY_NOTICES.md`.
 **عند الطباعة:** اختر Actual size / 100% وليس Fit to page، ثم قِس خط المعايرة.
 **حجم الورق:** اختر A4 أو A3 بجانب زر الطباعة (بالعرض دائماً، ويُحفظ الاختيار). على **A3** تُطبع شرائط 19 إنش الكاملة (420–444 مم) **قطعة واحدة مائلة** (حوالي 22–31°) بطولها الحقيقي، لوحة واحدة في الصفحة — قُصّ على الخط المتقطع. على **A4** تُطبع الشرائط الأعرض من ~280 مم على نصفين (يسار / يمين).

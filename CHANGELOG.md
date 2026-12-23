@@ -1,3 +1,17 @@
+# JackStrip PRO — V9.16 (in progress, not released)
+
+## Template library — 34 panels added (126 → 160 manufacturer models ✅)
+- **AVP** (30, from catalogue AMS25 v1.1): Mini-WECO 2x32 and 2x34 in 1, 1.5 and 2RU; Micro video 2x48 2RU; RGB jackfield; Longframe RPT 2x24 / 2x26;
+  Bantam 2x48 stereo-spaced; Morph Bantam; Datapatch RS422; Universal bulkhead 12 and 16-way; Modular bulkhead 1x6.
+- **Argosy** (4, from its Designation Strip drawings): BNC / F termination panels 1x16, 1x20, 1x24 and B-gauge audio jackfield 2x32.
+- **Find panel** now knows 943 product codes.
+
+## Fixed
+- **Adjust**: opening it and pressing OK no longer changes a pitch such as 15.875 mm to 15.88 mm or marks the panel as Modified.
+  Fields show 3 decimals, and the strip length is no longer rounded to 0.1 mm.
+
+---
+
 # JackStrip PRO — V9.15 (23-12-2026)
 
 ## Find a panel by product code
