@@ -3,7 +3,7 @@
 </p>
 
 <p align="center"><b>Design and print patchbay designation strips that line up with the jacks — at true size.</b><br>
-PRO · V9.16 · Ebada Broadcast Edition · Windows</p>
+PRO · V9.17 · Ebada Broadcast Edition · Windows</p>
 
 <p align="center">
   <a href="https://github.com/ebadamohamedahmed/JackStrip/releases/latest"><b>⬇ Download for Windows</b></a> ·
@@ -33,7 +33,7 @@ Built for broadcast work: OB vans, MCRs and studio jackfields.
 **Windows may show "Windows protected your PC".** The EXE is not code-signed, so SmartScreen does not know its publisher.
 Download it only from the releases page above and compare its SHA-256 with the `.sha256` file next to it:
 ```powershell
-Get-FileHash .\JackStrip_V9.16.exe
+Get-FileHash .\JackStrip_V9.17.exe
 ```
 If the two values are the same, choose **More info → Run anyway**. If they differ, delete the file. You can also
 [run it from source](#run-from-source).
@@ -67,6 +67,8 @@ If the two values are the same, choose **More info → Run anyway**. If they dif
 | Splash | Print preview | Printer calibration |
 |---|---|---|
 | ![Splash](docs/screenshots/splash.png) | ![Print preview](docs/screenshots/print_preview.png) | ![Calibration](docs/screenshots/calibration.png) |
+
+![Wiring schedule](docs/screenshots/wiring.png)
 
 ## Manufacturer-verified templates
 Only dimensions from the manufacturer's own documents, templates or software are used. Hover a model in the app to see its exact source.
@@ -390,12 +392,12 @@ or double-click `run_from_source.bat`.
 build_exe.bat
 ```
 
-Produces `dist\JackStrip_V9.16.exe` (PyInstaller, single file, icon and splash from `assets/`).
+Produces `dist\JackStrip_V9.17.exe` (PyInstaller, single file, icon and splash from `assets/`).
 If the bootloader splash can't be built on your Python, the script rebuilds without it automatically.
 
 **Two editions, one source.** `build_exe.bat` builds the public edition: named panels only (194 models). To build a private edition
 with your own panels built in, put them in a JSON file (same fields as in `main.py`) outside the repository and run
-`build_local.bat "C:\path\local_templates.json"`; the result is `dist\JackStrip_V9.16_LOCAL.exe`. Do not publish that EXE.
+`build_local.bat "C:\path\local_templates.json"`; the result is `dist\JackStrip_V9.17_LOCAL.exe`. Do not publish that EXE.
 
 ## Tests
 ```bat
@@ -460,7 +462,7 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 **للتشغيل من الكود:** `pip install -r requirements.txt` ثم `python main.py`
 **لبناء ملف EXE:** شغّل `build_exe.bat`، وسيظهر الملف في مجلد `dist`.
 
-**نسختان من كود واحد:** ينتج `build_exe.bat` النسخة العامة، وفيها لوحات معروفة الشركة والموديل فقط (194 موديلاً). ولنسخة خاصة بقوالبك شغّل `build_local.bat "مسار ملف local_templates.json"`، فينتج `JackStrip_V9.16_LOCAL.exe`. لا تنشر هذه النسخة.
+**نسختان من كود واحد:** ينتج `build_exe.bat` النسخة العامة، وفيها لوحات معروفة الشركة والموديل فقط (194 موديلاً). ولنسخة خاصة بقوالبك شغّل `build_local.bat "مسار ملف local_templates.json"`، فينتج `JackStrip_V9.17_LOCAL.exe`. لا تنشر هذه النسخة.
 **الترخيص:** MIT — مجاني للاستخدام والتعديل والتوزيع (حتى تجارياً) بشرط إبقاء نص الترخيص واسم صاحب الحقوق. انظر `LICENSE` و `THIRD_PARTY_NOTICES.md`.
 **عند الطباعة:** اختر Actual size / 100% وليس Fit to page، ثم قِس خط المعايرة.
 **حجم الورق:** اختر A4 أو A3 بجانب زر الطباعة (بالعرض دائماً، ويُحفظ الاختيار). على **A3** تُطبع شرائط 19 إنش الكاملة (420–444 مم) **قطعة واحدة مائلة** (حوالي 22–31°) بطولها الحقيقي، لوحة واحدة في الصفحة — قُصّ على الخط المتقطع. على **A4** تُطبع الشرائط الأعرض من ~280 مم على نصفين (يسار / يمين).

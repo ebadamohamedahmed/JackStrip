@@ -1,4 +1,4 @@
-# JackStrip PRO — next version (in progress, not released)
+# JackStrip PRO — V9.17 (23-12-2026)
 
 ## Wiring schedule
 - **📋 Wiring** (Ctrl+W): signal, cable number, device and notes for every jack, next to the labels from the strips. Numbers cables automatically,

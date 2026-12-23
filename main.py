@@ -18,7 +18,7 @@ ENCRYPTED_DB_FILE = 'patch_templates_library.enc'
 DB_KEY = bytes.fromhex('70eb2084643cb1c291d35021ba5e3d6e5e484b740d6c1982f606c34743c1a038')   # template-library key (fixed: existing libraries must keep opening)
 
 APP_NAME = 'JackStrip PRO'
-APP_VERSION = 'V9.16'
+APP_VERSION = 'V9.17'
 UI_FONT = 'Segoe UI'      # resolved to the best installed UI font in apply_theme()
 
 # 🎨 JackStrip identity — Ink/Slate surfaces, Signal Cyan accent, Tally Amber selection (see branding/BRAND.md)
@@ -1190,7 +1190,7 @@ VERIFIED_TEMPLATES['Bittree B24 ARTIST intercom 2x24 TT 2RU, 3 strips (DS580-10S
     source='Bittree panel drawing B24-ARTIST-E3-AD-FINAL-6.pdf (bittree.com, read 23-12-2026), printed values: first jack 0.110 in from the strip end, jacks 0.710 in '
            'apart, DS580-10/SA clear view 0.430 x 16.56 in, 3 strips (product page). Fits B24E3ARTIST and B24E3ARTIST/D. label_width = jack distance; '
            'the first and last label are cut at the strip ends.')
-# Compared with the panel's own drawing after V9.16 (16 more DWG files, 23-12-2026): jack positions agree within 0.03 mm, no value changed.
+# Compared with the panel's own drawing for V9.17 (16 more DWG files, 23-12-2026): jack positions agree within 0.03 mm, no value changed.
 for _n, _d in {'968 / PS96DB25i 2x48 TT 1RU (DS250-10)': 'PS9625I', '968 / 969 / PS96DB25F 2x48 TT 1.5RU (DS800-10)': 'PS9625F',
                'Mini-WECo 1x32 1RU (DS800-10)': 'B32S1MWNHD / S32S-1MWNBK', 'Mini-WECo 2x32 1RU (DS250-10)': 'B64S2MWTHD',
                'Mini-WECo 2x32 1.5RU (DS800-10)': 'B64H2MWTHD / S64H-1MWNBK', 'Mini-WECo 2x32 2RU (DS870-10)': 'B64T2MWTHD / S64T-1MWNBK',
