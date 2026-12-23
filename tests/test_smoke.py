@@ -163,7 +163,7 @@ def test_verified_templates_are_consistent():
             assert min(b - a for a, b in zip(t['jack_x'], t['jack_x'][1:])) >= t['label_width'] - 0.001, name
             assert t.get('source') and t.get('verified') is True, name
             continue
-        span = t['ports'] * t['spacing'] + t.get('center_gap', 0.0) + 2 * t['side_margin']
+        span = t['ports'] * t['spacing'] + t.get('center_gap', 0.0) + t['side_margin'] + t.get('right_margin', t['side_margin'])
         assert abs(span - t['total_length']) < 0.01 and M.edge_overhang(t['spacing'], t['label_width'], t['side_margin']) == 0, name
         assert t.get('source') and t.get('verified') is True, name
 
@@ -288,14 +288,14 @@ def test_v98_manufacturer_templates():
 
 def test_v99_bittree_templates():
     bt = {k: v for k, v in M.VERIFIED_TEMPLATES.items() if k.startswith('Bittree')}
-    assert len(bt) == 12
+    assert len(bt) == 32
     t = bt['Bittree 968 / PS96DB25i 2x48 TT 1RU (DS250-10)']
-    assert (t['ports'], t['rows'], t['spacing'], t['total_length'], t['label_height']) == (48, 2, 8.5078, 420.624, 5.59)
+    assert (t['ports'], t['rows'], t['spacing'], t['total_length'], t['label_height']) == (48, 2, 8.509, 420.624, 5.59)
     t = bt['Bittree Mini-WECo 2x32 2RU (DS870-10)']
-    assert (t['ports'], t['spacing'], t['label_height'], t['category']) == (32, 13.0517, 19.05, 'Video')
+    assert (t['ports'], t['spacing'], t['label_height'], t['category']) == (32, 13.081, 19.05, 'Video')
     assert bt['Bittree PS48DB25F 2x24 TT desktop (DS800-04)']['total_length'] == 228.6
     for n, t in bt.items():
-        assert 'Bittree designation strip template' in t['source'] and t['rows'] in (1, 2, 3), n
+        assert ('Bittree designation strip template' in t['source'] or 'Bittree panel drawing' in t['source']) and t['rows'] in (1, 2, 3), n
 
 
 def test_v911_neutrik_templates():
@@ -495,7 +495,7 @@ def test_three_strip_panels():
 def test_mosses_mitchell_templates():
     """19 layouts; first-jack distances as printed on Canford's DWG templates, strip ends symmetric."""
     mm = {n: t for n, t in M.VERIFIED_TEMPLATES.items() if n.startswith('Mosses & Mitchell')}
-    assert len(mm) == 19 and len(M.VERIFIED_TEMPLATES) == 163 and len(M.PUBLIC_NAMES) == 170
+    assert len(mm) == 19 and len(M.VERIFIED_TEMPLATES) == 183 and len(M.PUBLIC_NAMES) == 190
     first = {'2x20': (19.05, 20.55), '2x24': (19.01, 20.51), '2x26': (19.0, 20.5), '2x32': (16.0, 17.5), '40-way': (8.37, 12.37),
              '48-way mono': (7.73, 11.73), '2x48 mono': (10.55, 14.55), '2x48 stereo': (7.58, 11.58)}
     first.update({'20-way, 8': (17.85,), '24-way, 8': (17.81,), '26-way, 8': (17.8,)})
@@ -582,6 +582,30 @@ def test_v916_commscope_and_switchcraft():
         e = [c.label_edges(i) for i in range(ports)]
         assert e[0][0] >= 0 and e[-1][1] <= c.strip_mm() + 0.001 and all(a[1] <= b[0] + 0.006 for a, b in zip(e, e[1:])), n
     assert abs(x[24] - x[23] - (0.34 + 0.29) * 25.4) < 0.01
+    w.close()
+
+
+def test_v916_bittree_drawings():
+    """First-jack distance and middle gap as measured in Bittree's panel DWG files; labels stay on the strip; A4 halves join."""
+    want = {'968 / PS96DB25i 2x48 TT 1RU': (.295, .560), '968 2x48 TT stereo-spaced 2RU': (.216, .500), '488 long-frame': (1.0925, .625),
+            'WECO 2x12 1RU': (1.375, 1.25), 'WECO 3x24': (1.2625, .625), 'Micro-Video 2x48 1RU': (.225, .35), '12G+ Micro-Video 2x48': (.488, .514),
+            '12G+ Micro-Video 2x32': (.514, .512), 'BNC / F bulkhead 1x16': (.781, 1.0), 'bulkhead 1x24': (.62, .72), 'DIN 1.0/2.3': (.2075, .355),
+            'F connector bulkhead 1x12': (1.406, 1.25), 'Mini-WECo 2x32 1RU': (.2975, .515)}
+    ts = {n: v for n, v in M.VERIFIED_TEMPLATES.items() if n.startswith('Bittree')}
+    assert len(ts) == 32
+    w = _window(); tab = w.bays[0]; c = tab.canvas; seen = set()
+    for n in ts:
+        tab.cmb_mod.setCurrentText(n); APP.processEvents(); N = c.ports_count; x = [c.jack_mm(i) for i in range(N)]
+        assert c.panel_model == n and c.confidence == 'manufacturer', n
+        for k, (first, mid) in want.items():
+            if k in n: assert abs(x[0] - first * 25.4) < 0.03 and abs(x[N // 2] - x[N // 2 - 1] - mid * 25.4) < 0.02, (n, x[0], x[N // 2] - x[N // 2 - 1]); seen.add(k)
+        e = [c.label_edges(i) for i in range(N)]
+        assert e[0][0] >= -0.05 and e[-1][1] <= c.strip_mm() + 0.05 and all(a[1] <= b[0] + 0.006 for a, b in zip(e, e[1:])), n
+        if c.jack_x: assert abs(c.part_mm(0, N // 2)[1] + c.part_mm(N // 2, N)[1] - c.strip_mm()) < 0.01, n
+        d = M.FineTuneDialog(c.label_width, c.label_height, c.spacing, c.center_gap, c.side_margin, w, confidence=c.confidence,
+                             source=c.conf_source, right_margin=c.right_margin, jack_x=c.jack_x, total=c.total_length)
+        assert not d.changed(), n
+    assert seen == set(want)
     w.close()
 
 

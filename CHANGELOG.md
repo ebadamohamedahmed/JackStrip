@@ -1,15 +1,20 @@
 # JackStrip PRO — V9.16 (in progress, not released)
 
-## Template library — 39 panels added (126 → 163 manufacturer models ✅, 5 → 7 measured 📏)
+## Template library — 59 panels added (126 → 183 manufacturer models ✅, 5 → 7 measured 📏)
 - **AVP** (30, from catalogue AMS25 v1.1): Mini-WECO 2x32 and 2x34 in 1, 1.5 and 2RU; Micro video 2x48 2RU; RGB jackfield; Longframe RPT 2x24 / 2x26;
   Bantam 2x48 stereo-spaced; Morph Bantam; Datapatch RS422; Universal bulkhead 12 and 16-way; Modular bulkhead 1x6.
 - **Argosy** (4, from its Designation Strip drawings): BNC / F termination panels 1x16, 1x20, 1x24 and B-gauge audio jackfield 2x32.
 - **CommScope** (2): 6-port labels of the M2400 / M4800 and SYSTIMAX 360 MFTP / HFTP panels.
 - **Switchcraft** (1): 13-way marking strip of the 1400 / 2600 series 1/4 in panels.
 - **Switchcraft** (2, 📏): TT EZ NORM 2x48 in 1.5RU and 2RU, from the marking strip drawings DS368 and DS371 to DS373.
+- **Bittree** (20, from its panel DWG drawings): 968 TT with stereo spacing, 488 / 489 long-frame, WECO 2x12 and 3x24, E-series and Mini-Triax 2x24,
+  Micro-Video 2x48 / 2x32 (3G and 12G+), BNC, F, DIN 1.0/2.3 and Micro BNC bulkheads.
 - **Find panel** now knows 943 product codes.
 
 ## Fixed
+- **Bittree 2x48 TT and Mini-WECo label positions.** Bittree's panel drawings show 14.2 mm across the middle of a 2x48 TT row (8.5 mm elsewhere);
+  up to V9.15 the templates had no middle distance, so labels were **up to 2.9 mm off**. Mini-WECo pitch is 13.081 mm, not 13.052 (up to 0.5 mm off).
+  Projects keep the dimensions they were saved with: select the panel model again to get the corrected positions, then print a test strip.
 - **Adjust**: opening it and pressing OK no longer changes a pitch such as 15.875 mm to 15.88 mm or marks the panel as Modified.
   Fields show 3 decimals, and the strip length is no longer rounded to 0.1 mm.
 

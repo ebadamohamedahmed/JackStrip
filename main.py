@@ -1112,6 +1112,66 @@ VERIFIED_TEMPLATES['Switchcraft 1400 / 2600 series 1/4 in jack panel, 13-way mar
     'source': 'Switchcraft drawing DS301X rev A (switchcraft.com), marking strip sheet DS303: 13 cells of 0.625 in, strip 0.22 in high, '
               'length printed 8.12 in (13 x 0.625 = 8.125). For 1400 and 2600 series jack panels; two strips per row of 26.',
     'verified': True}
+# ✅ Bittree panel drawings (V9.16, 23-12-2026): 34 panel DWG files linked on the product pages of bittree.com, read jack by jack.
+#   Layer DS_INSERT draws the paper strip; its length equals the strip length on Bittree's DSxxx-ASSY pages (0.002 in at most).
+#   Correction: Bittree's Word templates show the two halves of a strip on separate lines and do not show the distance between them. The drawings do:
+#   2x48 TT has 0.335 in pitch and 0.560 in across the middle, Mini-WECo has 0.515 in pitch. Versions up to V9.15 used an even pitch
+#   without the middle distance, so TT labels were up to 2.9 mm and Mini-WECo labels up to 0.5 mm off at the strip ends.
+def _bt_dwg(x_in, rows, cat, strip_in, height_mm, dwg, strip, fits, label_mm=None, even=True):
+    """Panel from a Bittree drawing: jack centres in inches from the left end of the paper strip."""
+    s, x = round(strip_in * 25.4, 3), [round(v * 25.4, 3) for v in x_in]
+    lw = label_mm or min(round(min(b - a for a, b in zip(x, x[1:])), 3), int(min(x[0], s - x[-1]) * 20) / 10)
+    pitch = round((x_in[1] - x_in[0]) * 25.4, 4)
+    t = {'ports': len(x), 'rows': rows, 'category': cat, 'label_width': lw, 'label_height': height_mm, 'spacing': pitch, 'total_length': s,
+         'center_gap': 0.0, 'side_margin': round(x[0] - (pitch if even else lw) / 2, 4), 'right_margin': round(s - x[-1] - (pitch if even else lw) / 2, 4),
+         'source': (f'Bittree panel drawing {dwg}.dwg (bittree.com, read 23-12-2026): {len(x)} jack positions per row, first jack {x_in[0]:.3f} in from '
+                    f'the end of the paper strip, strip {strip_in:g} in = {strip}. Fits {fits}. label_width is derived.'),
+         'verified': True}
+    if not even: t['jack_x'] = x
+    return t
+
+def _even(first, pitch, n): return [round(first + pitch * i, 4) for i in range(n)]
+_BT_TT   = [round(.295 + .335 * i + (.225 if i >= 24 else 0), 4) for i in range(48)]                                  # centred on 16.56 in
+_BT_TTS  = [round(.216 + .682 * (i // 2) + .312 * (i % 2) + (.13 if i >= 24 else 0), 4) for i in range(48)]            # pairs 0.312 / 0.370, middle 0.500
+_BT_MIC  = [round(.488 + .335 * i + (.179 if i >= 24 else 0), 4) for i in range(48)]                                   # 0.514 across the middle
+_BT_LF   = _even(1.0925, .625, 24)
+
+for _n, _h, _d in (('Bittree 968 / PS96DB25i 2x48 TT 1RU (DS250-10)', 5.59, 'B96DCFNIBSE3M2OU12B'),
+                   ('Bittree 968 / 969 / PS96DB25F 2x48 TT 1.5RU (DS800-10)', 17.27, 'B96DCFNIBSE3M2OU12B / B96DCFNSSTE3M2OU12B'),
+                   ('Bittree 968 2x48 TT 2RU (DS870-10)', 19.05, 'B96DCFNIBSE3M2OU12B / B96DCFNSSTE3M2OU12B'),
+                   ('Bittree 969 2x48 TT 2RU front-selectable (DS800-10SA)', 17.27, 'B96DCFNSSTE3M2OU12B')):
+    _o = VERIFIED_TEMPLATES[_n]
+    VERIFIED_TEMPLATES[_n] = _bt_dwg(_BT_TT, 2, 'Audio', 16.56, _h, _d, re.search(r'DS[\w-]+', _n[_n.rindex('('):])[0], re.search(r'fits (.+?)\. label', _o['source'])[1]
+                                     + '; label height from the Bittree designation strip template', label_mm=8.5, even=False)
+for _n in [k for k in VERIFIED_TEMPLATES if k.startswith('Bittree Mini-WECo')]:
+    _t = VERIFIED_TEMPLATES[_n]; _p = round(.515 * 25.4, 4)
+    _t.update(label_width=_p, spacing=_p, side_margin=round((_t['total_length'] - 32 * _p) / 2, 4),
+              source=re.sub(r'\(pitch .+? twips, label', '(label', _t['source']) + ' Pitch 0.515 in from Bittree panel drawing S64S-1MWNBK.dwg.')
+
+VERIFIED_TEMPLATES.update({
+    'Bittree 968 2x48 TT stereo-spaced 1RU (DS250-10)':   _bt_dwg(_BT_TTS, 2, 'Audio', 16.56, 5.59, 'B96DCFNIBSE3S2OU12B', 'DS250-10', '968/968S 2x48 1RU stereo jack spacing', even=False),
+    'Bittree 968 2x48 TT stereo-spaced 1.5RU (DS800-10)': _bt_dwg(_BT_TTS, 2, 'Audio', 16.56, 17.27, 'B96DCFNIBHE3S2OU12B', 'DS800-10', '968/968S 2x48 1.5RU stereo jack spacing', even=False),
+    'Bittree 968 2x48 TT stereo-spaced 2RU (DS870-10)':   _bt_dwg(_BT_TTS, 2, 'Audio', 16.56, 19.05, 'B96DCFNIBTE3S2OU12B', 'DS870-10', '968/968S 2x48 2RU stereo jack spacing', even=False),
+    'Bittree 488 long-frame 2x24 1RU (DS250-10)':         _bt_dwg(_BT_LF, 2, 'Audio', 16.56, 5.59, 'B48DCFNIBSE3M2OU12L', 'DS250-10', '488 series 2x24 1RU'),
+    'Bittree 489 long-frame 2x24 1.5RU (DS580-10SA)':     _bt_dwg(_BT_LF, 2, 'Audio', 16.56, 12.7, 'B48DCFNSSHE3M2OU12L', 'DS580-10SA', '489S/489A 2x24 1.5RU'),
+    'Bittree 489 long-frame 2x24 2RU (DS800-10SA)':       _bt_dwg(_BT_LF, 2, 'Audio', 16.56, 17.78, 'B48DCFNPBTE3M2OU12L', 'DS800-10SA', '489S/489A 2x24 2RU'),
+    'Bittree WECO E-series 2x24 / Mini-Triax 2x24 2RU (DS870-10)':
+        _bt_dwg(_BT_LF, 2, 'Video', 16.56, 18.44, 'CVP0115 / CVP3507 / CVP3508 / EB48T-2WTHD', 'DS870-10', 'EB48T, CVP0115, CVP3507, CVP3508'),
+    'Bittree WECO 2x12 1RU (DS250-10)':  _bt_dwg(_even(1.375, 1.25, 12), 2, 'Video', 16.56, 5.59, 'B212S-2WTHD', 'DS250-10', 'standard WECo 2x12 1RU'),
+    'Bittree WECO 2x12 2RU (DS870-10)':  _bt_dwg(_even(1.405, 1.25, 12), 2, 'Video', 16.56, 18.44, 'B212T-2WTHD', 'DS870-10', 'standard WECo 2x12 2RU'),
+    'Bittree WECO 3x24 2RU (DS430-10)':  _bt_dwg(_even(1.2625, .625, 24), 3, 'Video', 16.9, 9.4, 'B72T-2WNXHD', 'DS430-10', 'standard WECo 3x24 2RU'),
+    'Bittree Micro-Video 2x48 1RU (DS430-10)':   _bt_dwg(_even(.225, .35, 48), 2, 'Video', 16.9, 9.27, 'B96S-2MVTHD', 'DS430-10', 'High-Density Micro-Video 2x48 1RU'),
+    'Bittree Micro-Video 2x48 1.5RU (16.9 in strip)': _bt_dwg(_even(.225, .35, 48), 2, 'Video', 16.9, 18.44, 'B96H-2MVTHD', '16.9 in strip on the drawing', 'High-Density Micro-Video 2x48 1.5RU'),
+    'Bittree 12G+ Micro-Video 2x48 2RU (16.9 in strip)': _bt_dwg(_BT_MIC, 2, 'Video', 16.9, 18.44, 'S96T-2MVTDK', '16.9 in strip on the drawing', '12G+ Micro-Video 2x48 2RU', even=False),
+    'Bittree 12G+ Micro-Video 2x32 2RU (16.9 in strip)': _bt_dwg(_even(.514, .512, 32), 2, 'Video', 16.9, 18.44, 'S64T-2MVTBK', '16.9 in strip on the drawing', '12G+ Micro-Video 2x32 2RU'),
+    'Bittree 12G+ BNC / F bulkhead 1x16 1RU (DS580-10)': _bt_dwg(_even(.781, 1.0, 16), 1, _BNC, 16.562, 10.41, 'BH-B116A1B12 / CP0326', 'DS580-10', 'BNC 1x16 1RU BH-B116, F connector 1x16 CP0326'),
+    'Bittree 12G+ BNC bulkhead 2x16 2RU (DS580-10)':     _bt_dwg(_even(.78, 1.0, 16), 2, _BNC, 16.56, 12.7, 'BH-B216A2B12', 'DS580-10', 'BNC 2x16 2RU BH-B216'),
+    'Bittree 12G+ BNC bulkhead 1x24 1RU (DS580-20)':     _bt_dwg(_even(.62, .72, 24), 1, _BNC, 17.8, 10.16, 'BH-B124A1B12', 'DS580-20', 'BNC 1x24 1RU BH-B124'),
+    'Bittree 12G+ BNC bulkhead 2x24 2RU (DS580-20)':     _bt_dwg(_even(.62, .72, 24), 2, _BNC, 17.8, 10.16, 'BH-B224A2B12', 'DS580-20', 'BNC 2x24 2RU BH-B224'),
+    'Bittree 12G+ DIN 1.0/2.3 / Micro BNC bulkhead 2x48 1RU (DS430-15)':
+        _bt_dwg(_even(.2075, .355, 48), 2, _BNC, 17.1, 9.52, 'BH-B248A2B12D / BH-B248A2B12M', 'DS430-15', 'BH-B248 with DIN 1.0/2.3 or Micro BNC; height 9.52 mm = visible area of the strip'),
+    'Bittree F connector bulkhead 1x12 1RU (DS580-10)':  _bt_dwg(_even(1.406, 1.25, 12), 1, _BNC, 16.562, 10.41, 'CP0331', 'DS580-10', 'F connector 1x12 1RU CP0331'),
+})
 # 📏 MEASURED ON MANUFACTURER DRAWINGS (added V9.12, 23-12-2026) — some values are not printed as numbers, so NOT "manufacturer".
 # Neutrik NYS-SPP-L1: neutrik.com DXF nys-spp-l1-2.dxf (front view, scale 0.616 from the printed 483 mm width): jack circles
 #   11.088 units apart = 18.000 mm; label recess between the vertical lines 99.2001 and 364.3567 = 430.45 mm, 6.06 mm high;

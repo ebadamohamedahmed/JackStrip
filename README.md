@@ -47,7 +47,7 @@ If the two values are the same, choose **More info → Run anyway**. If they dif
   calibration line is printed on every page; long panels are split into left/right halves that each fit
   their own cut line.
 - **Templates** — factory templates (TT/Bantam, BNC, Mini-WECO, 12G) plus your own custom panels;
-  **163 models with manufacturer dimensions** — Canare patchbays and jack panels, Canford MUSA, BNC, XLR, RJ45, fibre and tailboard panels, Mosses & Mitchell B-gauge / bantam, Bittree TT / Mini-WECo / keystone, Neutrik / Rean, AVP, Argosy, CommScope (see below), plus Neutrik NYS-SPP-L1, Switchcraft StudioPatch 9625 and TT EZ NORM measured on the makers' drawings.
+  **183 models with manufacturer dimensions** — Canare patchbays and jack panels, Canford MUSA, BNC, XLR, RJ45, fibre and tailboard panels, Mosses & Mitchell B-gauge / bantam, Bittree TT / Mini-WECo / keystone, Neutrik / Rean, AVP, Argosy, CommScope (see below), plus Neutrik NYS-SPP-L1, Switchcraft StudioPatch 9625 and TT EZ NORM measured on the makers' drawings.
 - **Template library kept next to the program** — your custom templates are found however the app is started
   (double-clicked project, shortcut, other folder); the previous library is kept as `.bak` on every save.
 - **Editing** — per-label text, font, size (auto-fit or points), bold/italic, top colour bar, one- or
@@ -199,23 +199,48 @@ DS800-04 = 9 in, DS430-10 = 16.9 in), which also lists the patchbays each strip 
 
 | Model in JackStrip | Jacks/row | Rows | Pitch (mm) | Strip (mm) | Bittree template |
 |---|---|---|---|---|---|
-| Bittree 968 / PS96DB25i 2x48 TT 1RU (DS250-10) | 48 | 2 | 8.5078 | 420.624 × 5.59 | TT96S-DS250-10 |
-| Bittree 968 / 969 / PS96DB25F 2x48 TT 1.5RU (DS800-10) | 48 | 2 | 8.5078 | 420.624 × 17.27 | TT96H-DS800-10 |
-| Bittree 968 2x48 TT 2RU (DS870-10) | 48 | 2 | 8.5078 | 420.624 × 19.05 | TT96T-DS870-10 |
-| Bittree 969 2x48 TT 2RU front-selectable (DS800-10SA) | 48 | 2 | 8.5078 | 420.624 × 17.27 | TT96T-DS800-10 |
+| Bittree 968 / PS96DB25i 2x48 TT 1RU (DS250-10) | 48 | 2 | 8.509, middle 14.224 | 420.624 × 5.59 | TT96S-DS250-10 |
+| Bittree 968 / 969 / PS96DB25F 2x48 TT 1.5RU (DS800-10) | 48 | 2 | 8.509, middle 14.224 | 420.624 × 17.27 | TT96H-DS800-10 |
+| Bittree 968 2x48 TT 2RU (DS870-10) | 48 | 2 | 8.509, middle 14.224 | 420.624 × 19.05 | TT96T-DS870-10 |
+| Bittree 969 2x48 TT 2RU front-selectable (DS800-10SA) | 48 | 2 | 8.509, middle 14.224 | 420.624 × 17.27 | TT96T-DS800-10 |
 | Bittree PS48DB25F 2x24 TT desktop (DS800-04) | 24 | 2 | 8.5078 | 228.6 × 17.27 | TT48H-DS-PS4825 |
-| Bittree Mini-WECo 1x32 1RU (DS800-10) | 32 | 1 | 13.0517 | 420.624 × 17.27 | MW32S-DS800-10 |
-| Bittree Mini-WECo 2x32 1RU (DS250-10) | 32 | 2 | 13.0517 | 420.624 × 5.59 | MW64S-DS250-10 |
-| Bittree Mini-WECo 2x32 1.5RU (DS800-10) | 32 | 2 | 13.0517 | 420.624 × 17.27 | MW64H-DS800-10 |
-| Bittree Mini-WECo 2x32 2RU (DS870-10) | 32 | 2 | 13.0517 | 420.624 × 19.05 | MW64T-DS870-10 |
-| Bittree Mini-WECo 3x32 2RU (DS430-10) | 32 | 3 | 13.0517 | 429.26 × 9.4 | MW96T-DS430-10 |
+| Bittree Mini-WECo 1x32 1RU (DS800-10) | 32 | 1 | 13.081 | 420.624 × 17.27 | MW32S-DS800-10 |
+| Bittree Mini-WECo 2x32 1RU (DS250-10) | 32 | 2 | 13.081 | 420.624 × 5.59 | MW64S-DS250-10 |
+| Bittree Mini-WECo 2x32 1.5RU (DS800-10) | 32 | 2 | 13.081 | 420.624 × 17.27 | MW64H-DS800-10 |
+| Bittree Mini-WECo 2x32 2RU (DS870-10) | 32 | 2 | 13.081 | 420.624 × 19.05 | MW64T-DS870-10 |
+| Bittree Mini-WECo 3x32 2RU (DS430-10) | 32 | 3 | 13.081 | 429.26 × 9.4 | MW96T-DS430-10 |
 | Bittree Keystone 1x24 1RU (DS430-10) | 24 | 1 | 17.78 | 429.26 × 9.4 | DSKP124BS-DS430-10 |
 | Bittree XLR bulkhead / PS16DB25QX 1x16 1RU (DS380-10) ² | 16 | 1 | 26.67 | 420.624 × 7.11 | SBC16S-DS380-10 |
 
 ² Bittree's end cells are shorter than the 26.67 mm pitch: side margin −3.05 mm, labels 20.5 mm wide.
 
-Not added yet: 488/489 long-frame and GigE panels (irregular grids or Excel character widths), and panels whose template is
-"Coming Soon" or only a DWG drawing.
+**From Bittree's panel drawings** (34 DWG files on the product pages, every jack position read from the drawing). The drawings also corrected the
+2x48 TT and Mini-WECo rows above: Bittree's Word templates do not show the distance between the two halves of a strip.
+
+| Model in JackStrip | Jacks/row | Rows | Pitch (mm) | First jack (mm) | Strip (mm) | Drawing |
+|---|---|---|---|---|---|---|
+| Bittree 968 2x48 TT stereo-spaced 1RU (DS250-10) | 48 | 2 | 7.92 / 9.40, middle 12.7 | 5.49 | 420.624 × 5.59 | B96DCFNIBSE3S2OU12B |
+| Bittree 968 2x48 TT stereo-spaced 1.5RU (DS800-10) | 48 | 2 | 7.92 / 9.40, middle 12.7 | 5.49 | 420.624 × 17.27 | B96DCFNIBHE3S2OU12B |
+| Bittree 968 2x48 TT stereo-spaced 2RU (DS870-10) | 48 | 2 | 7.92 / 9.40, middle 12.7 | 5.49 | 420.624 × 19.05 | B96DCFNIBTE3S2OU12B |
+| Bittree 488 long-frame 2x24 1RU (DS250-10) | 24 | 2 | 15.875 | 27.75 | 420.624 × 5.59 | B48DCFNIBSE3M2OU12L |
+| Bittree 489 long-frame 2x24 1.5RU (DS580-10SA) | 24 | 2 | 15.875 | 27.75 | 420.624 × 12.7 | B48DCFNSSHE3M2OU12L |
+| Bittree 489 long-frame 2x24 2RU (DS800-10SA) | 24 | 2 | 15.875 | 27.75 | 420.624 × 17.78 | B48DCFNPBTE3M2OU12L |
+| Bittree WECO E-series 2x24 / Mini-Triax 2x24 2RU (DS870-10) | 24 | 2 | 15.875 | 27.75 | 420.624 × 18.44 | CVP0115 / CVP3507 / CVP3508 / EB48T-2WTHD |
+| Bittree WECO 2x12 1RU (DS250-10) | 12 | 2 | 31.75 | 34.92 | 420.624 × 5.59 | B212S-2WTHD |
+| Bittree WECO 2x12 2RU (DS870-10) | 12 | 2 | 31.75 | 35.69 | 420.624 × 18.44 | B212T-2WTHD |
+| Bittree WECO 3x24 2RU (DS430-10) | 24 | 3 | 15.875 | 32.07 | 429.26 × 9.4 | B72T-2WNXHD |
+| Bittree Micro-Video 2x48 1RU (DS430-10) | 48 | 2 | 8.89 | 5.71 | 429.26 × 9.27 | B96S-2MVTHD |
+| Bittree Micro-Video 2x48 1.5RU (16.9 in strip) | 48 | 2 | 8.89 | 5.71 | 429.26 × 18.44 | B96H-2MVTHD |
+| Bittree 12G+ Micro-Video 2x48 2RU (16.9 in strip) | 48 | 2 | 8.509, middle 13.06 | 12.39 | 429.26 × 18.44 | S96T-2MVTDK |
+| Bittree 12G+ Micro-Video 2x32 2RU (16.9 in strip) | 32 | 2 | 13.0048 | 13.06 | 429.26 × 18.44 | S64T-2MVTBK |
+| Bittree 12G+ BNC / F bulkhead 1x16 1RU (DS580-10) | 16 | 1 | 25.4 | 19.84 | 420.675 × 10.41 | BH-B116A1B12 / CP0326 |
+| Bittree 12G+ BNC bulkhead 2x16 2RU (DS580-10) | 16 | 2 | 25.4 | 19.81 | 420.624 × 12.7 | BH-B216A2B12 |
+| Bittree 12G+ BNC bulkhead 1x24 1RU (DS580-20) | 24 | 1 | 18.288 | 15.75 | 452.12 × 10.16 | BH-B124A1B12 |
+| Bittree 12G+ BNC bulkhead 2x24 2RU (DS580-20) | 24 | 2 | 18.288 | 15.75 | 452.12 × 10.16 | BH-B224A2B12 |
+| Bittree 12G+ DIN 1.0/2.3 / Micro BNC bulkhead 2x48 1RU (DS430-15) | 48 | 2 | 9.017 | 5.27 | 434.34 × 9.52 | BH-B248A2B12D / BH-B248A2B12M |
+| Bittree F connector bulkhead 1x12 1RU (DS580-10) | 12 | 1 | 31.75 | 35.71 | 420.675 × 10.41 | CP0331 |
+
+Not added: BNC 1x32 (no strip on the drawing), GigE panels (positions unclear), combination panels, and panels whose template is "Coming Soon".
 
 ### Neutrik / Rean
 Read from the panel definition files (`.ppd`) shipped with Neutrik's own label program **Patchlabel 1.0** (files dated
@@ -359,7 +384,7 @@ build_exe.bat
 Produces `dist\JackStrip_V9.16.exe` (PyInstaller, single file, icon and splash from `assets/`).
 If the bootloader splash can't be built on your Python, the script rebuilds without it automatically.
 
-**Two editions, one source.** `build_exe.bat` builds the public edition: named panels only (170 models). To build a private edition
+**Two editions, one source.** `build_exe.bat` builds the public edition: named panels only (190 models). To build a private edition
 with your own panels built in, put them in a JSON file (same fields as in `main.py`) outside the repository and run
 `build_local.bat "C:\path\local_templates.json"`; the result is `dist\JackStrip_V9.16_LOCAL.exe`. Do not publish that EXE.
 
@@ -413,7 +438,7 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 - **معايرة الطابعة:** صفحة مسطرة 200×150 مم، تقيسها وتُدخل القياس، فتُصحَّح كل طباعة لاحقة على نفس الطابعة.
 - **درجة الثقة لكل قالب:** ✅ بيانات المصنّع · 📏 مقاس (مع المصدر) · ⚠️ تقديري · ✏️ معدّل، مع تحذير قبل طباعة أبعاد غير مؤكدة.
 - **طباعة دقيقة:** الخانات تتبع خطوة الجاكات الفعلية والفجوة الوسطى والهوامش، مع خط معايرة 10 سم في كل صفحة.
-- **قوالب موثّقة:** 163 موديلاً بأبعاد من الشركة المصنّعة أو من قوالب Canford الرسمية (Canare ولوحات Canford من نوع MUSA وBNC وXLR وRJ45 وFibre وTailboard و Mosses & Mitchell و Bittree و Neutrik / Rean و AVP و Argosy و CommScope)، إضافة إلى قوالبك الخاصة.
+- **قوالب موثّقة:** 183 موديلاً بأبعاد من الشركة المصنّعة أو من قوالب Canford الرسمية (Canare ولوحات Canford من نوع MUSA وBNC وXLR وRJ45 وFibre وTailboard و Mosses & Mitchell و Bittree و Neutrik / Rean و AVP و Argosy و CommScope)، إضافة إلى قوالبك الخاصة.
 - **البحث برقم المنتج:** زر **🔎 Find panel** (Ctrl+F). اكتب `48-4741` أو `AV-C224E1` أو كلمات مثل `bantam 2x48`. يصل 943 رقم منتج من Canford و Mosses & Mitchell و AVP و Argosy إلى القالب المناسب، ويضبط رقم Canford عدد صفوف المنتج أيضًا.
 - **مكتبة القوالب بجانب البرنامج:** تظهر قوالبك مهما كانت طريقة فتح البرنامج، مع نسخة احتياطية `.bak` عند كل حفظ.
 - **تحرير سهل:** نص وخط ولون ودمج وتقسيم لكل ملصق، حتى 20 لوحة في المشروع الواحد.
@@ -423,7 +448,7 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 **للتشغيل من الكود:** `pip install -r requirements.txt` ثم `python main.py`
 **لبناء ملف EXE:** شغّل `build_exe.bat`، وسيظهر الملف في مجلد `dist`.
 
-**نسختان من كود واحد:** ينتج `build_exe.bat` النسخة العامة، وفيها لوحات معروفة الشركة والموديل فقط (170 موديلاً). ولنسخة خاصة بقوالبك شغّل `build_local.bat "مسار ملف local_templates.json"`، فينتج `JackStrip_V9.16_LOCAL.exe`. لا تنشر هذه النسخة.
+**نسختان من كود واحد:** ينتج `build_exe.bat` النسخة العامة، وفيها لوحات معروفة الشركة والموديل فقط (190 موديلاً). ولنسخة خاصة بقوالبك شغّل `build_local.bat "مسار ملف local_templates.json"`، فينتج `JackStrip_V9.16_LOCAL.exe`. لا تنشر هذه النسخة.
 **الترخيص:** MIT — مجاني للاستخدام والتعديل والتوزيع (حتى تجارياً) بشرط إبقاء نص الترخيص واسم صاحب الحقوق. انظر `LICENSE` و `THIRD_PARTY_NOTICES.md`.
 **عند الطباعة:** اختر Actual size / 100% وليس Fit to page، ثم قِس خط المعايرة.
 **حجم الورق:** اختر A4 أو A3 بجانب زر الطباعة (بالعرض دائماً، ويُحفظ الاختيار). على **A3** تُطبع شرائط 19 إنش الكاملة (420–444 مم) **قطعة واحدة مائلة** (حوالي 22–31°) بطولها الحقيقي، لوحة واحدة في الصفحة — قُصّ على الخط المتقطع. على **A4** تُطبع الشرائط الأعرض من ~280 مم على نصفين (يسار / يمين).
