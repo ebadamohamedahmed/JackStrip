@@ -1104,6 +1104,14 @@ VERIFIED_TEMPLATES.update({
     'CommScope SYSTIMAX 360 MFTP / HFTP shielded panel, 6-port label':
         _commscope((850, 979, 979, 979, 979, 850), 3.9, 'MFTP and HFTP Shielded Panel Label Template', 'MFTP, HFTP'),
 })
+# ✅ Switchcraft DS301X / DS303 (added V9.16, 23-12-2026): marking strip sheet drawn 8.12 in long, 13 cells "0.625 TYP", strips 0.22 in high;
+#   "for mounting to a 1400 or 2600 series jack panel". A 26-jack row takes two strips, so the template is one strip of 13.
+VERIFIED_TEMPLATES['Switchcraft 1400 / 2600 series 1/4 in jack panel, 13-way marking strip (DS301X / DS303)'] = {
+    'ports': 13, 'rows': 1, 'category': 'Audio', 'label_width': 15.875, 'label_height': 5.59, 'spacing': 15.875, 'total_length': 206.375,
+    'center_gap': 0.0, 'side_margin': 0.0,
+    'source': 'Switchcraft drawing DS301X rev A (switchcraft.com), marking strip sheet DS303: 13 cells of 0.625 in, strip 0.22 in high, '
+              'length printed 8.12 in (13 x 0.625 = 8.125). For 1400 and 2600 series jack panels; two strips per row of 26.',
+    'verified': True}
 # 📏 MEASURED ON MANUFACTURER DRAWINGS (added V9.12, 23-12-2026) — some values are not printed as numbers, so NOT "manufacturer".
 # Neutrik NYS-SPP-L1: neutrik.com DXF nys-spp-l1-2.dxf (front view, scale 0.616 from the printed 483 mm width): jack circles
 #   11.088 units apart = 18.000 mm; label recess between the vertical lines 99.2001 and 364.3567 = 430.45 mm, 6.06 mm high;

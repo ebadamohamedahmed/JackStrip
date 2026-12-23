@@ -1,10 +1,11 @@
 # JackStrip PRO — V9.16 (in progress, not released)
 
-## Template library — 38 panels added (126 → 162 manufacturer models ✅, 5 → 7 measured 📏)
+## Template library — 39 panels added (126 → 163 manufacturer models ✅, 5 → 7 measured 📏)
 - **AVP** (30, from catalogue AMS25 v1.1): Mini-WECO 2x32 and 2x34 in 1, 1.5 and 2RU; Micro video 2x48 2RU; RGB jackfield; Longframe RPT 2x24 / 2x26;
   Bantam 2x48 stereo-spaced; Morph Bantam; Datapatch RS422; Universal bulkhead 12 and 16-way; Modular bulkhead 1x6.
 - **Argosy** (4, from its Designation Strip drawings): BNC / F termination panels 1x16, 1x20, 1x24 and B-gauge audio jackfield 2x32.
 - **CommScope** (2): 6-port labels of the M2400 / M4800 and SYSTIMAX 360 MFTP / HFTP panels.
+- **Switchcraft** (1): 13-way marking strip of the 1400 / 2600 series 1/4 in panels.
 - **Switchcraft** (2, 📏): TT EZ NORM 2x48 in 1.5RU and 2RU, from the marking strip drawings DS368 and DS371 to DS373.
 - **Find panel** now knows 943 product codes.
 

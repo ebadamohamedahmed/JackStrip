@@ -495,7 +495,7 @@ def test_three_strip_panels():
 def test_mosses_mitchell_templates():
     """19 layouts; first-jack distances as printed on Canford's DWG templates, strip ends symmetric."""
     mm = {n: t for n, t in M.VERIFIED_TEMPLATES.items() if n.startswith('Mosses & Mitchell')}
-    assert len(mm) == 19 and len(M.VERIFIED_TEMPLATES) == 162 and len(M.PUBLIC_NAMES) == 169
+    assert len(mm) == 19 and len(M.VERIFIED_TEMPLATES) == 163 and len(M.PUBLIC_NAMES) == 170
     first = {'2x20': (19.05, 20.55), '2x24': (19.01, 20.51), '2x26': (19.0, 20.5), '2x32': (16.0, 17.5), '40-way': (8.37, 12.37),
              '48-way mono': (7.73, 11.73), '2x48 mono': (10.55, 14.55), '2x48 stereo': (7.58, 11.58)}
     first.update({'20-way, 8': (17.85,), '24-way, 8': (17.81,), '26-way, 8': (17.8,)})
