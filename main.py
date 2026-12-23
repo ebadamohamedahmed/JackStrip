@@ -1104,6 +1104,14 @@ VERIFIED_TEMPLATES.update({
     'CommScope SYSTIMAX 360 MFTP / HFTP shielded panel, 6-port label':
         _commscope((850, 979, 979, 979, 979, 850), 3.9, 'MFTP and HFTP Shielded Panel Label Template', 'MFTP, HFTP'),
 })
+# ✅ Hubbell (read 23-12-2026): Word templates HPLBL4800 (HP series) and HPJLBL4800 (HPJ series) on hubbell.com, both 24 rows x 12 cells of 900 twips
+#   (0.625 in), exact row height 540 twips (0.375 in). A pack is 100 sheets = 4800 six-port labels, so one label = 6 cells = 3.75 in. One bay = one label.
+VERIFIED_TEMPLATES['Hubbell HP / HPJ series RJ45 panel, 6-port label (HPLBL4800 / HPJLBL4800)'] = {
+    'ports': 6, 'rows': 1, 'category': _ND, 'label_width': 15.875, 'label_height': 9.525, 'spacing': 15.875, 'total_length': 95.25, 'center_gap': 0.0,
+    'side_margin': 0.0,
+    'source': 'Hubbell label templates HPLBL4800LabelTemplate.dotx and HPJLBL4800LabelTemplate.dotx (hubbell.com, Premise Wiring > Labeling): cells 900 twips '
+              '(0.625 in), exact row height 540 twips (0.375 in), one label = 6 ports. Use one bay per label. Not for the HPJS and UDX series.',
+    'verified': True}
 # ✅ Switchcraft DS301X / DS303 (added V9.16, 23-12-2026): marking strip sheet drawn 8.12 in long, 13 cells "0.625 TYP", strips 0.22 in high;
 #   "for mounting to a 1400 or 2600 series jack panel". A 26-jack row takes two strips, so the template is one strip of 13.
 VERIFIED_TEMPLATES['Switchcraft 1400 / 2600 series 1/4 in jack panel, 13-way marking strip (DS301X / DS303)'] = {
@@ -1391,6 +1399,7 @@ def _build_product_index():
                 out += [(f'{x}-{model}', name, None) for x in pre.split('/')]
         elif name.startswith('Argosy '):
             out += [(c, name, None) for c in re.findall(r'\((\d{6})\)', name)]
+    out += [(c, n, None) for n in VERIFIED_TEMPLATES if n.startswith('Hubbell') for c in ('HPLBL4800', 'HPJLBL4800', 'HP624', 'HP648', 'HP696', 'HPJ24', 'HPJ48', 'HPJ72')]
     return out + [(c, 'Bittree ' + n, None) for n, pats in _BITTREE_CODES.items() for p in pats for c in _braces(p)]
 
 PRODUCT_INDEX = _build_product_index()          # (product code, template name, rows or None)

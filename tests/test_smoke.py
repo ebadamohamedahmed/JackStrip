@@ -495,7 +495,7 @@ def test_three_strip_panels():
 def test_mosses_mitchell_templates():
     """19 layouts; first-jack distances as printed on Canford's DWG templates, strip ends symmetric."""
     mm = {n: t for n, t in M.VERIFIED_TEMPLATES.items() if n.startswith('Mosses & Mitchell')}
-    assert len(mm) == 19 and len(M.VERIFIED_TEMPLATES) == 185 and len(M.PUBLIC_NAMES) == 193
+    assert len(mm) == 19 and len(M.VERIFIED_TEMPLATES) == 186 and len(M.PUBLIC_NAMES) == 194
     first = {'2x20': (19.05, 20.55), '2x24': (19.01, 20.51), '2x26': (19.0, 20.5), '2x32': (16.0, 17.5), '40-way': (8.37, 12.37),
              '48-way mono': (7.73, 11.73), '2x48 mono': (10.55, 14.55), '2x48 stereo': (7.58, 11.58)}
     first.update({'20-way, 8': (17.85,), '24-way, 8': (17.81,), '26-way, 8': (17.8,)})
@@ -571,7 +571,8 @@ def test_v916_avp_catalogue_and_argosy():
 
 def test_v916_commscope_and_switchcraft():
     w = _window(); tab = w.bays[0]; c = tab.canvas
-    for n, conf, ports, first, pitch in (('CommScope M2400 / M4800 modular panel, 6-port label', 'manufacturer', 6, 8.97, 18.98),
+    for n, conf, ports, first, pitch in (('Hubbell HP / HPJ series RJ45 panel, 6-port label (HPLBL4800 / HPJLBL4800)', 'manufacturer', 6, 7.94, 15.875),
+                                         ('CommScope M2400 / M4800 modular panel, 6-port label', 'manufacturer', 6, 8.97, 18.98),
                                          ('CommScope SYSTIMAX 360 MFTP / HFTP shielded panel, 6-port label', 'manufacturer', 6, 7.5, 17.27),
                                          ('Switchcraft TT EZ NORM 2x48 1.5RU (strip kit DS368 / DS372)', 'measured', 48, 6.22, 8.636),
                                          ('Switchcraft TT EZ NORM 2x48 2RU (strip kit DS371 / DS373)', 'measured', 48, 6.22, 8.636)):
@@ -652,7 +653,7 @@ def test_add_panel_dialog():
 def test_find_panel():
     """Product codes point at existing templates; search ranks exact codes first; using a code sets the product's rows."""
     ix = M.PRODUCT_INDEX; lib = dict(M.DEFAULT_TEMPLATES)
-    assert len({c for c, _, _ in ix}) == 1898 and all(n in lib for _, n, _ in ix) and len(set(ix)) == len(ix)
+    assert len({c for c, _, _ in ix}) == 1906 and all(n in lib for _, n, _ in ix) and len(set(ix)) == len(ix)
     assert all(rows is None or 1 <= rows <= 6 for _, _, rows in ix)
     f = lambda q: M.find_panels(q, lib)
     bt = {c: n for c, n, _ in ix if n.startswith('Bittree')}

@@ -1,10 +1,11 @@
 # JackStrip PRO — next version (in progress, not released)
 
-## Template library (183 → 185 manufacturer models ✅, 7 → 8 measured 📏)
+## Template library (183 → 186 manufacturer models ✅, 7 → 8 measured 📏)
 - **Bittree CAP0271** TT monitor patchbay, 1x32 plus the MON jack, from its panel drawing.
 - **Bittree B24 ARTIST** intercom patchbay (Riedel Artist), 2x24 TT 2RU with 3 strips, from the values printed on its drawing.
 - **Bittree DSGIGE124D** RJ45 1x24 in four groups of 6 (📏: positions measured on the drawing, not printed).
-- **Find panel** knows 955 Bittree part numbers (943 → 1898 codes): `B96DC-FNIBS/E3 M2OU12B`, `B64S-2MWTHD`, `S96T-1MWNBK` … A short code such as
+- **Hubbell HP / HPJ** RJ45 panels: 6-port label, from Hubbell's Word label templates.
+- **Find panel** knows 955 Bittree part numbers (943 → 1906 codes, with 8 of Hubbell): `B96DC-FNIBS/E3 M2OU12B`, `B64S-2MWTHD`, `S96T-1MWNBK` … A short code such as
   `B96DC` now shows every matching model first, then the other codes.
 - Nine Bittree templates (968 / PS96DB25i and F, all Mini-WECo, Keystone, XLR / PS16DB25QX) compared with their own panel drawings: positions agree
   within 0.03 mm, no change needed.
