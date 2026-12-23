@@ -1,4 +1,4 @@
-# JackStrip PRO — V9.16 (in progress, not released)
+# JackStrip PRO — V9.16 (23-12-2026)
 
 ## Template library — 59 panels added (126 → 183 manufacturer models ✅, 5 → 7 measured 📏)
 - **AVP** (30, from catalogue AMS25 v1.1): Mini-WECO 2x32 and 2x34 in 1, 1.5 and 2RU; Micro video 2x48 2RU; RGB jackfield; Longframe RPT 2x24 / 2x26;
