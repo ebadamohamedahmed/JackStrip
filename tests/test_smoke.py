@@ -609,6 +609,45 @@ def test_v916_bittree_drawings():
     w.close()
 
 
+def test_add_panel_dialog():
+    """OK stays on a small screen; missing, built-in and wrong entries are refused; the new panel can be used at once."""
+    from PySide6.QtWidgets import QDialogButtonBox
+    w = _window(); msgs = []; old_w, old_q = QMessageBox.warning, QMessageBox.question
+    QMessageBox.warning = staticmethod(lambda p, title, *a: msgs.append(title)); ans = [QMessageBox.Yes]
+    QMessageBox.question = staticmethod(lambda p, title, *a: (msgs.append(title), ans[0])[1])
+    try:
+        for d in (M.AddTemplateDialog(w, w.library), M.FineTuneDialog(8.5, 8.0, 8.5, 0.0, 5.0, w)):
+            assert d.width() >= 460 and d.height() <= d.screen().availableGeometry().height()
+            d.resize(d.width(), 420); d.show(); APP.processEvents()                      # what a 1080p screen at 200 % leaves
+            ok = d.findChild(QDialogButtonBox).button(QDialogButtonBox.Ok)
+            assert d._body.width() >= d._body.sizeHint().width()                         # nothing cut off on the right
+            assert ok.isVisible() and ok.mapTo(d, ok.rect().bottomRight()).y() < d.height(); d.close()
+        d = M.AddTemplateDialog(w, w.library); d.src_edit.setText('caliper')
+        d._check(); d.name_edit.setText('  '); d._check()
+        d.name_edit.setText('AVP Datapatch RS422 2x24 2RU (JR-48)'); d._check()
+        d.name_edit.setText('Shop panel'); d.w_spin.setValue(9.0); d._check()             # wider than the 8.5 mm pitch
+        d.w_spin.setValue(8.4); d.m_spin.setValue(-3.0); d._check()
+        assert msgs == ['Model name missing'] * 2 + ['Name already used', 'Labels overlap', 'End labels off the strip'] and d.result() != M.QDialog.Accepted
+        d.m_spin.setValue(5.0); d._check(); assert d.result() == M.QDialog.Accepted
+        w.library['Shop panel'] = d.get_template_data()[1]; ans[0] = QMessageBox.No
+        d2 = M.AddTemplateDialog(w, w.library); d2.src_edit.setText('x'); d2.name_edit.setText('Shop panel'); d2._check()
+        assert msgs[-1] == 'Replace panel?' and d2.result() != M.QDialog.Accepted
+        del w.library['Shop panel']; ans[0] = QMessageBox.Yes; c = w.bays[0].canvas; c.A_l1_txt[0] = 'KEEP'
+
+        def fill(dlg):
+            dlg.name_edit.setText('Shop panel'); dlg.src_edit.setText('caliper'); dlg.ports_spin.setValue(24); dlg.ts_spin.setValue(381.0); dlg.w_spin.setValue(15.875)
+            dlg._check(); return dlg.result()
+        old = M.AddTemplateDialog.exec; M.AddTemplateDialog.exec = fill
+        try: w.add_tmpl()
+        finally: M.AddTemplateDialog.exec = old
+        assert msgs[-1] == 'Panel saved' and c.panel_model == 'Shop panel' and c.ports_count == 24 and c.spacing == 15.875 and c.A_l1_txt[0] == 'KEEP'
+        assert w.bays[0].cmb_mod.currentText() == 'Shop panel' and 'Shop panel' in M.load_library()
+        del w.library['Shop panel']; M.save_library(w.library)
+    finally:
+        QMessageBox.warning, QMessageBox.question = old_w, old_q
+    w.close()
+
+
 def test_find_panel():
     """Product codes point at existing templates; search ranks exact codes first; using a code sets the product's rows."""
     ix = M.PRODUCT_INDEX; lib = dict(M.DEFAULT_TEMPLATES)

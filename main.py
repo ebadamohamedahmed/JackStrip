@@ -51,7 +51,7 @@ QFrame#Card { background: #181D26; border: 1px solid #252D3B; border-radius: 12p
 QLabel#CardTitle { font-size: 10.5pt; font-weight: 600; color: #F1F5F9; }
 QLabel#CardHint { font-size: 8.5pt; color: #6B7894; }
 
-QComboBox, QSpinBox, QDoubleSpinBox, QLineEdit, QFontComboBox {
+QComboBox, QScrollArea, QSpinBox, QDoubleSpinBox, QLineEdit, QFontComboBox {
     background: #0F1319; border: 1px solid #2B3443; border-radius: 7px; padding: 5px 8px; min-height: 20px;
     selection-background-color: #0891B2; selection-color: #FFFFFF; }
 QComboBox:hover, QSpinBox:hover, QDoubleSpinBox:hover, QLineEdit:hover { border-color: #3A475C; }
@@ -1600,27 +1600,46 @@ def edge_overhang(spacing, label_width, side_margin):
     """mm by which the first/last label would stick out past the strip end (0 = fits)."""
     return max(0.0, -(side_margin + (spacing - label_width) / 2))
 
+def scroll_body(dialog):
+    """Layout inside a scroll area, so the buttons below it stay visible on small or strongly scaled screens."""
+    outer = QVBoxLayout(dialog); outer.setContentsMargins(0, 0, 0, 0); outer.setSpacing(0)
+    area = QScrollArea(); area.setWidgetResizable(True); area.setFrameShape(QFrame.NoFrame)
+    area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    area.setStyleSheet('QScrollArea { border: none; background: transparent; } QWidget#ScrollBody { background: transparent; }')
+    body = QWidget(); body.setObjectName('ScrollBody'); area.setWidget(body); outer.addWidget(area, 1)
+    dialog._body = body
+    return outer, QVBoxLayout(body)
+
+def fit_to_screen(dialog, width):
+    """Full height if the screen has room for it, otherwise the height that is available (the body scrolls)."""
+    scr = dialog.screen() or QApplication.primaryScreen()
+    room = scr.availableGeometry().height() - 60 if scr else 700           # 60: title bar and a little air
+    full = dialog._body.sizeHint().height() + 70                           # 70: button row
+    width = max(width, dialog._body.sizeHint().width() + 16)                # 16: scroll bar
+    dialog.setMinimumSize(width, min(300, room)); dialog.resize(width, min(full, room))
+
 class AddTemplateDialog(QDialog):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, library=None):
         super().__init__(parent)
-        self.setWindowTitle('Add New Custom Panel'); self.resize(520, 620)
-        layout = QVBoxLayout(self)
+        self.library = library if library is not None else {}
+        self.setWindowTitle('Add New Custom Panel')
+        outer, layout = scroll_body(self)
         self.sketch_widget = ParameterSketchWidget(0.0)
         layout.addWidget(self.sketch_widget)
 
         form = QFormLayout()
         self.name_edit = QLineEdit()
-        self.ports_spin = QSpinBox(); self.ports_spin.setRange(4, 96); self.ports_spin.setValue(48)
+        self.ports_spin = QSpinBox(); self.ports_spin.setRange(1, MAX_PORTS); self.ports_spin.setValue(48)
         self.rows_spin = QSpinBox(); self.rows_spin.setRange(1, len(ROWS)); self.rows_spin.setValue(2)
         self.cat_combo = QComboBox(); self.cat_combo.addItems(['Audio', 'Video', 'Network / Data', 'Custom'])
         
         self.ts_spin = QDoubleSpinBox(); self.ts_spin.setRange(10.0, 500.0); self.ts_spin.setValue(408.0)
-        self.w_spin = QDoubleSpinBox(); self.w_spin.setRange(2.0, 50.0); self.w_spin.setValue(8.46)
+        self.w_spin = QDoubleSpinBox(); self.w_spin.setRange(2.0, 200.0); self.w_spin.setValue(8.46)
         self.h_spin = QDoubleSpinBox(); self.h_spin.setRange(2.0, 40.0); self.h_spin.setValue(8.0)
         self.g_spin = QDoubleSpinBox(); self.g_spin.setRange(0.0, 100.0); self.g_spin.setValue(15.0)
-        self.m_spin = QDoubleSpinBox(); self.m_spin.setRange(-50.0, 50.0); self.m_spin.setValue(10.0)
+        self.m_spin = QDoubleSpinBox(); self.m_spin.setRange(-100.0, 200.0); self.m_spin.setValue(10.0)
         self.m_spin.setToolTip(MARGIN_TIP)
-        self.r_spin = QDoubleSpinBox(); self.r_spin.setRange(-50.0, 50.0); self.r_spin.setValue(10.0)
+        self.r_spin = QDoubleSpinBox(); self.r_spin.setRange(-100.0, 200.0); self.r_spin.setValue(10.0)
         self.r_spin.setToolTip(MARGIN_TIP); link_margins(self.m_spin, self.r_spin)
 
         self.g_spin.valueChanged.connect(lambda val: self.sketch_widget.set_center_gap(val))
@@ -1628,7 +1647,7 @@ class AddTemplateDialog(QDialog):
 
         form.addRow('Model Name:', self.name_edit); form.addRow('Ports:', self.ports_spin)
         form.addRow('Rows:', self.rows_spin); form.addRow('Category:', self.cat_combo)
-        form.addRow('Total Span:', self.ts_spin); form.addRow('Label Width:', self.w_spin)
+        form.addRow('Total Span (pitch × ports):', self.ts_spin); form.addRow('Label Width:', self.w_spin)
         form.addRow('Label Height:', self.h_spin); form.addRow('Center Gap:', self.g_spin)
         form.addRow('Left Margin (before J01):', self.m_spin); form.addRow('Right Margin:', self.r_spin)
         self.conf_combo = QComboBox()
@@ -1637,18 +1656,39 @@ class AddTemplateDialog(QDialog):
         self.src_edit = QLineEdit(); self.src_edit.setPlaceholderText('e.g. "Caliper on unit #2, 18-12-2026" or datasheet URL')
         form.addRow('Data confidence:', self.conf_combo); form.addRow('Source / notes:', self.src_edit)
         layout.addLayout(form)
+        for sp in (self.ts_spin, self.w_spin, self.h_spin, self.g_spin, self.m_spin, self.r_spin): sp.setDecimals(3)
         for sp in (self.ts_spin, self.w_spin, self.h_spin, self.g_spin, self.m_spin, self.r_spin): sp.setSuffix(' mm')
         layout.setContentsMargins(16, 16, 16, 16); layout.setSpacing(12); form.setSpacing(10)
 
         btns = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         btns.button(QDialogButtonBox.Ok).setObjectName('Primary')
         btns.accepted.connect(self._check); btns.rejected.connect(self.reject)
-        layout.addWidget(btns)
+        foot = QHBoxLayout(); foot.setContentsMargins(16, 8, 16, 14); foot.addWidget(btns); outer.addLayout(foot)
+        fit_to_screen(self, 520)
+
+    def _refuse(self, title, text, field):
+        QMessageBox.warning(self, title, text); field.setFocus()
 
     def _check(self):
+        name = self.name_edit.text().strip()
+        if not name:
+            return self._refuse('Model name missing', 'Type a name for the panel. Nothing has been saved yet.', self.name_edit)
+        if name in DEFAULT_TEMPLATES:
+            return self._refuse('Name already used', f'"{name}" is a built-in panel and cannot be replaced.\nChoose another name, for example "{name} (mine)".',
+                                self.name_edit)
+        p, w = self.ts_spin.value() / self.ports_spin.value(), self.w_spin.value()
+        if w > p + 0.005:
+            return self._refuse('Labels overlap', f'The pitch is {p:.3f} mm (total span / ports). Make the label width at most {p:.2f} mm.', self.w_spin)
+        over = edge_overhang(p, w, min(self.m_spin.value(), self.r_spin.value()))
+        if over > 0.005:
+            return self._refuse('End labels off the strip', f'The end labels stick out {over:.2f} mm past the strip ends.\n'
+                                'Make the label width smaller or the margins larger.', self.w_spin)
         if self.conf_combo.currentData() in TRUSTED_LEVELS and not self.src_edit.text().strip():
             QMessageBox.warning(self, 'Source required',
                                 'Measured or manufacturer data needs a source (who/how measured, or the datasheet).')
+            return
+        if name in self.library and QMessageBox.question(self, 'Replace panel?', f'Your library already has "{name}". Replace its dimensions?',
+                                                         QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
         self.accept()
 
@@ -1657,7 +1697,7 @@ class AddTemplateDialog(QDialog):
         return self.name_edit.text().strip(), {
             'ports': p, 'rows': self.rows_spin.value(), 'category': self.cat_combo.currentText(),
             'label_width': self.w_spin.value(), 'label_height': self.h_spin.value(),
-            'spacing': t/p if p>0 else 8.5, 'total_length': round(t + self.g_spin.value() + self.m_spin.value() + self.r_spin.value(), 1),
+            'spacing': t/p if p>0 else 8.5, 'total_length': round(t + self.g_spin.value() + self.m_spin.value() + self.r_spin.value(), 3),
             'center_gap': self.g_spin.value(), 'side_margin': self.m_spin.value(), 'right_margin': self.r_spin.value(),
             'confidence': self.conf_combo.currentData(), 'source': self.src_edit.text().strip(),
             'recorded': datetime.date.today().isoformat()
@@ -1669,8 +1709,8 @@ class FineTuneDialog(QDialog):
         super().__init__(parent)
         self.jack_x, self.total = jack_x, total
         r_val = m_val if right_margin is None else right_margin
-        self.setWindowTitle('Fine-Tune Physical Dimensions'); self.resize(400, 400)
-        layout = QVBoxLayout(self)
+        self.setWindowTitle('Fine-Tune Physical Dimensions')
+        outer, layout = scroll_body(self)
         self.sketch_widget = ParameterSketchWidget(g_val)
         layout.addWidget(self.sketch_widget)
 
@@ -1712,7 +1752,8 @@ class FineTuneDialog(QDialog):
         btns = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         btns.button(QDialogButtonBox.Ok).setObjectName('Primary')
         btns.accepted.connect(self.accept); btns.rejected.connect(self.reject)
-        layout.addWidget(btns)
+        foot = QHBoxLayout(); foot.setContentsMargins(16, 8, 16, 14); foot.addWidget(btns); outer.addLayout(foot)
+        fit_to_screen(self, 480)
 
     def _exact(self, i):
         """Field i, or the stored value with all its decimals if the field was not edited."""
@@ -2503,14 +2544,17 @@ class JackStripApp(QMainWindow):
         self.reset_bays(1)
 
     def add_tmpl(self):
-        d = AddTemplateDialog(self)
+        d = AddTemplateDialog(self, self.library)
         if d.exec() == QDialog.Accepted:
             n, dt = d.get_template_data()
-            if n:
-                self.library[n] = dt; save_library(self.library)
-                for t in self.bays: t.combo_refresh()
-                self.update_status()
-                QMessageBox.information(self, 'Success', 'Custom Panel Saved!')
+            self.library[n] = dt; save_library(self.library)
+            for t in self.bays: t.combo_refresh()
+            self.update_status()
+            tab = self.tw.currentWidget()
+            if tab is not None and QMessageBox.question(
+                    self, 'Panel saved', f'"{n}" is in your library.\n\nUse it for {self.tw.tabText(self.tw.currentIndex())} now? The label texts are kept.',
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) == QMessageBox.Yes:
+                tab.use_panel(n)
 
     def del_tmpl(self):
         tab = self.tw.currentWidget()          # 🛡️ the bay the user is looking at, not always Bay 01

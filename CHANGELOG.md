@@ -1,3 +1,13 @@
+# JackStrip PRO — next version (in progress, not released)
+
+## Fixed
+- **Add panel** and **Adjust**: OK and Cancel stay visible on small or strongly scaled screens; the fields scroll.
+- **Add panel** no longer closes without saving when the name is empty, refuses names of built-in panels (they were lost after a restart), asks before
+  replacing one of your own panels, and checks that the labels fit the pitch and the strip.
+- After saving, the new panel can be used for the current bay with one click. Panels with 1 to 3 ports, labels up to 200 mm and 0.001 mm steps are accepted.
+
+---
+
 # JackStrip PRO — V9.16 (23-12-2026)
 
 ## Template library — 59 panels added (126 → 183 manufacturer models ✅, 5 → 7 measured 📏)
