@@ -1175,6 +1175,13 @@ VERIFIED_TEMPLATES.update({
         _bt_dwg([*_even(.2909, .49, 32), 16.2559], 1, 'Audio', 16.56, 18.41, 'e-coustic-systems-monitor-patchbay-tt-audio-CAP0271', 'DS800-10',
                 'CAP0271; port 33 = MON jack, 0.775 in after jack 32', even=False),
 })
+# Bittree B24 ARTIST E3 (Riedel Artist intercom patchbay): values printed on the drawing: first jack 0.110 in from the strip end, jack distance 0.710 in,
+#   DS580-10/SA clear view 0.430 x 16.56 in, three strips. The end jacks are so close to the strip ends that the end labels are cut there.
+VERIFIED_TEMPLATES['Bittree B24 ARTIST intercom 2x24 TT 2RU, 3 strips (DS580-10SA)'] = dict(
+    _bt_dwg(_even(.110, .710, 24), 3, 'Intercom', 16.56, 10.92, 'B24-ARTIST-E3-AD-FINAL-6', 'DS580-10SA', 'B24E3ARTIST and B24E3ARTIST/D', label_mm=18.034, even=False),
+    source='Bittree panel drawing B24-ARTIST-E3-AD-FINAL-6.pdf (bittree.com, read 23-12-2026), printed values: first jack 0.110 in from the strip end, jacks 0.710 in '
+           'apart, DS580-10/SA clear view 0.430 x 16.56 in, 3 strips (product page). Fits B24E3ARTIST and B24E3ARTIST/D. label_width = jack distance; '
+           'the first and last label are cut at the strip ends.')
 # Compared with the panel's own drawing after V9.16 (16 more DWG files, 23-12-2026): jack positions agree within 0.03 mm, no value changed.
 for _n, _d in {'968 / PS96DB25i 2x48 TT 1RU (DS250-10)': 'PS9625I', '968 / 969 / PS96DB25F 2x48 TT 1.5RU (DS800-10)': 'PS9625F',
                'Mini-WECo 1x32 1RU (DS800-10)': 'B32S1MWNHD / S32S-1MWNBK', 'Mini-WECo 2x32 1RU (DS250-10)': 'B64S2MWTHD',
@@ -1222,6 +1229,14 @@ DEFAULT_TEMPLATES.update({
     'Switchcraft TT EZ NORM 2x48 1.5RU (strip kit DS368 / DS372)': _sw_eznorm(15.9, 'DS368 / DS372', '1.5RU'),
     'Switchcraft TT EZ NORM 2x48 2RU (strip kit DS371 / DS373)':   _sw_eznorm(26.5, 'DS371 / DS373', '2RU'),
 })
+# Bittree DSGIGE124D: the drawing is a PDF imported 1:1 into DSGIGE124D.dwg (panel 19 in); it prints no port or strip dimension, so 📏.
+#   Port centres in inches from the strip end: four groups of 6, groups 4.275 in apart; strip outline 16.551 x 0.415 in (DS580-10NH, 16.56 in).
+_x = [round((g * 4.2752 + v) * 25.4, 3) for g in range(4) for v in (.364, .971, 1.560, 2.168, 2.756, 3.365)]
+DEFAULT_TEMPLATES['Bittree DSGIGE124D RJ45 1x24 (4 x 6) 1RU (DS580-10NH)'] = {
+    'ports': 24, 'rows': 1, 'category': 'Network / Data', 'label_width': 14.9, 'label_height': 10.41, 'spacing': 15.25, 'total_length': 420.624,
+    'center_gap': 0.0, 'side_margin': round(_x[0] - 7.45, 3), 'right_margin': round(420.624 - _x[-1] - 7.45, 3), 'jack_x': _x, 'confidence': 'measured',
+    'source': 'Bittree drawing DSGIGE124D.dwg (bittree.com, read 23-12-2026): port centres and strip measured on the 1:1 front view, not printed as numbers; '
+              'strip 16.56 in = DS580-10NH. Print a test strip first.'}
 # 📏 Original factory templates: the author states these are real-world dimensions, not estimates.
 _ORIGINAL_SRC = 'Original JackStrip factory template — real-world dimensions per author (not manufacturer-published).'
 for _n, _t in DEFAULT_TEMPLATES.items():
@@ -1235,7 +1250,7 @@ PUBLIC_NAMES = frozenset(DEFAULT_TEMPLATES)
 # 🔎 Product codes (V9.15) — which template a product uses, so a panel can be found by its catalogue number
 # Canford: every product page of canford.co.uk that links a strip template was read on 23-12-2026; the row count is taken from the
 #   product title. Pages whose connector count differs from the template were left out. "4000~4002" = 4000, 4001, 4002.
-# Mosses & Mitchell and AVP codes are read from the templates' own source text.
+# Bittree: part numbers of its shop, see _BITTREE_CODES. Mosses & Mitchell and AVP codes are read from the templates' own source text.
 # ─────────────────────────────────────────────────────────────
 _BNC_N = 'Canford BNC / DIN 1.0/2.3 / Micro BNC panel '
 _CANFORD_CODES = {
@@ -1303,6 +1318,61 @@ def _expand_codes(text):
                 a, _, b = n.partition('~')
                 for k in range(int(a), int(b or a) + 1): yield f'{pre}-{k}', int(rows)
 
+# Bittree part numbers as listed on bittree.com on 23-12-2026; "{a,b}" = one of these. Left out: products whose strip was not checked on a drawing or
+#   strip template (harness 968 in 1.5 / 2RU, 481, 961, RS-422, RGB, BIPS, 12G+ Micro-Video in 1 and 1.5RU, BNC 1x32, fibre inserts).
+def _bt_codes(ru, spacing, prog, rears):
+    norm = f'{{FN{prog}{{B,I,L}},HN{prog}{{B,I,L}},NN{prog}{{B,I}}}}' if prog in 'IAP' else '{F,H,N}N' + prog + 'S'
+    return f'B96DC-{norm}{ru}/{rears} {spacing}2OU{{12,7}}B'
+_R3, _R4 = '{D25,E3,E90}', '{D25,E3,E90,ID}'
+_B48 = lambda ru, prog, rears: _bt_codes(ru, 'M', prog, rears).replace('B96DC', 'B48DC')[:-1] + 'L'
+_BITTREE_CODES = {
+    '968 / PS96DB25i 2x48 TT 1RU (DS250-10)': [_bt_codes('S', 'M', 'I', _R3), _bt_codes('S', 'M', 'R', _R3), 'PS96DB25i',
+        'B96DH-{FNI{B,I,L},HNI{B,I,L},NNI{B,I},{F,H,N}NRS}S/{E3 M2OU48B RP{1,2},ID M2OU48B RP2}'],
+    '968 / 969 / PS96DB25F 2x48 TT 1.5RU (DS800-10)': [_bt_codes('H', 'M', 'I', _R4), _bt_codes('H', 'M', 'R', _R4), _bt_codes('H', 'M', 'S', _R4),
+        _bt_codes('H', 'M', 'A', _R3), 'PS96DB25f'],
+    '968 2x48 TT 2RU (DS870-10)': [_bt_codes('T', 'M', 'I', _R4), _bt_codes('T', 'M', 'R', _R4)],
+    '969 2x48 TT 2RU front-selectable (DS800-10SA)': [_bt_codes('T', 'M', 'S', _R4), _bt_codes('T', 'M', 'A', _R3)],
+    '968 2x48 TT stereo-spaced 1RU (DS250-10)': [_bt_codes('S', 'S', 'I', _R3), _bt_codes('S', 'S', 'R', _R3)],
+    '968 2x48 TT stereo-spaced 1.5RU (DS800-10)': [_bt_codes('H', 'S', 'I', _R4), _bt_codes('H', 'S', 'R', _R4)],
+    '968 2x48 TT stereo-spaced 2RU (DS870-10)': [_bt_codes('T', 'S', 'I', _R4), _bt_codes('T', 'S', 'R', _R4)],
+    '488 long-frame 2x24 1RU (DS250-10)': [_B48('S', 'I', '{E3,E90}')],
+    '489 long-frame 2x24 1.5RU (DS580-10SA)': [_B48('H', 'S', '{E3,E90,ID}'), _B48('H', 'P', '{E3,E90,ID}')],
+    '489 long-frame 2x24 2RU (DS800-10SA)': [_B48('T', 'S', '{E3,E90,ID}'), _B48('T', 'P', '{E3,E90,ID}')],
+    'PS48DB25F 2x24 TT desktop (DS800-04)': ['PS48DB25F'],
+    'CAP0271 TT monitor patchbay 1x32 + MON 1RU (DS800-10)': ['CAP0271', 'B32DC-NNNIS/E3D25 M1OO12B'],
+    'B24 ARTIST intercom 2x24 TT 2RU, 3 strips (DS580-10SA)': ['B24E3ARTIST{,/D}'],
+    'Mini-WECo 1x32 1RU (DS800-10)': ['{B,G}32S-1MW{N,T}HD', 'S32S-1MWNBK'],
+    'Mini-WECo 2x32 1RU (DS250-10)': ['{B,G}64S-{1,2}MW{N,T}HD', 'S64S-1MWNBK', 'B64S-AV75{,N}'],
+    'Mini-WECo 2x32 1.5RU (DS800-10)': ['{B,G}64H-{1,2}MW{N,T}HD', 'S64H-1MWNBK', 'B64{H,T}-AV75{,N}'],
+    'Mini-WECo 2x32 2RU (DS870-10)': ['{B,G}64T-{1,2}MW{N,T}HD', 'S64T-1MWNBK'],
+    'Mini-WECo 3x32 2RU (DS430-10)': ['{B,G}96T-{1,2}MW{N,T}HD', 'S96T-1MWNBK'],
+    'WECO E-series 2x24 / Mini-Triax 2x24 2RU (DS870-10)': ['EB48T-2WTHD', 'CVP{0115,3507,3508}'],
+    'WECO 2x12 1RU (DS250-10)': ['{B,G}212S-{1,2}W{N,T}HD'], 'WECO 2x12 2RU (DS870-10)': ['{B,G}212T-{1,2}W{N,T}HD'],
+    'WECO 3x24 2RU (DS430-10)': ['B72T-2W{N,T}XHD'],
+    'Micro-Video 2x48 1RU (DS430-10)': ['B96S-{1,2}MV{N,T}HD'], 'Micro-Video 2x48 1.5RU (16.9 in strip)': ['B96H-{1,2}MV{N,T}HD'],
+    '12G+ Micro-Video 2x48 2RU (16.9 in strip)': ['S96T-{1MVN,2MVT}{D,M}K'], '12G+ Micro-Video 2x32 2RU (16.9 in strip)': ['S64T-{1MVN,2MVT}{B,D,M}K'],
+    '12G+ BNC / F bulkhead 1x16 1RU (DS580-10)': ['BH-B116A1B12', 'CP0326'], '12G+ BNC bulkhead 2x16 2RU (DS580-10)': ['BH-B216A2B12'],
+    '12G+ BNC bulkhead 1x24 1RU (DS580-20)': ['BH-B124A{0,1}B12'], '12G+ BNC bulkhead 2x24 2RU (DS580-20)': ['BH-B224A{0,2}B12'],
+    '12G+ DIN 1.0/2.3 / Micro BNC bulkhead 2x48 1RU (DS430-15)': ['BH-B248A{0,2}B12{D,M}'], 'F connector bulkhead 1x12 1RU (DS580-10)': ['CP0331'],
+    'XLR bulkhead / PS16DB25QX 1x16 1RU (DS380-10)': ['PS16DB25QX{F,FM,M,Q,X}', 'SBCCRB{01,02,09}'],
+    'Keystone 1x24 1RU (DS430-10)': ['DSKP124B-ST', 'DSKP124{B,N}-{SC,C6F,C6FS,LC,LCA,C6APS,C6P}'],
+    'DSGIGE124D RJ45 1x24 (4 x 6) 1RU (DS580-10NH)': ['DSGIGE124D'],
+}
+
+def _braces(s):
+    """'a{b,c{1,2}}' → ab, ac1, ac2"""
+    i = s.find('{')
+    if i < 0: return [s]
+    depth, parts, start = 0, [], i + 1
+    for k in range(i, len(s)):
+        ch = s[k]
+        if ch == '{': depth += 1
+        elif ch == ',' and depth == 1: parts.append(s[start:k]); start = k + 1
+        elif ch == '}':
+            depth -= 1
+            if not depth: parts.append(s[start:k]); break
+    return [s[:i] + a + b for p in parts for a in _braces(p) for b in _braces(s[k + 1:])]
+
 def _norm_code(s): return re.sub(r'[^a-z0-9]', '', s.lower())
 
 def _build_product_index():
@@ -1321,7 +1391,7 @@ def _build_product_index():
                 out += [(f'{x}-{model}', name, None) for x in pre.split('/')]
         elif name.startswith('Argosy '):
             out += [(c, name, None) for c in re.findall(r'\((\d{6})\)', name)]
-    return out
+    return out + [(c, 'Bittree ' + n, None) for n, pats in _BITTREE_CODES.items() for p in pats for c in _braces(p)]
 
 PRODUCT_INDEX = _build_product_index()          # (product code, template name, rows or None)
 
@@ -1334,10 +1404,14 @@ def find_panels(query, library, limit=60):
         if n in library and (n, code) not in seen and not (not code and any(k[0] == n for k in seen)):
             seen.add((n, code)); out.append((n, code, rows))
     if len(q) >= 3 and any(ch.isdigit() for ch in q):
-        for exact in (True, False):
-            for code, n, rows in PRODUCT_INDEX:
-                c = _norm_code(code)
-                if (c == q) if exact else (c.startswith(q) or c.partition(q)[1] and len(q) >= 4): add(n, code, rows)
+        near = []
+        for code, n, rows in PRODUCT_INDEX:
+            c = _norm_code(code)
+            if c == q: add(n, code, rows)
+            elif c.startswith(q) or len(q) >= 4 and q in c: near.append((n, code, rows))
+        first = {}                                                                # one code of every model first: Bittree lists up to 161 codes per model
+        for item in near: first.setdefault(item[0], item)
+        for item in (*first.values(), *near): add(*item)
     for n in library:
         if all(w in n.lower() for w in words): add(n)
     for n, t in library.items():

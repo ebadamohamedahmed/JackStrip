@@ -288,7 +288,7 @@ def test_v98_manufacturer_templates():
 
 def test_v99_bittree_templates():
     bt = {k: v for k, v in M.VERIFIED_TEMPLATES.items() if k.startswith('Bittree')}
-    assert len(bt) == 33
+    assert len(bt) == 34
     t = bt['Bittree 968 / PS96DB25i 2x48 TT 1RU (DS250-10)']
     assert (t['ports'], t['rows'], t['spacing'], t['total_length'], t['label_height']) == (48, 2, 8.509, 420.624, 5.59)
     t = bt['Bittree Mini-WECo 2x32 2RU (DS870-10)']
@@ -495,7 +495,7 @@ def test_three_strip_panels():
 def test_mosses_mitchell_templates():
     """19 layouts; first-jack distances as printed on Canford's DWG templates, strip ends symmetric."""
     mm = {n: t for n, t in M.VERIFIED_TEMPLATES.items() if n.startswith('Mosses & Mitchell')}
-    assert len(mm) == 19 and len(M.VERIFIED_TEMPLATES) == 184 and len(M.PUBLIC_NAMES) == 191
+    assert len(mm) == 19 and len(M.VERIFIED_TEMPLATES) == 185 and len(M.PUBLIC_NAMES) == 193
     first = {'2x20': (19.05, 20.55), '2x24': (19.01, 20.51), '2x26': (19.0, 20.5), '2x32': (16.0, 17.5), '40-way': (8.37, 12.37),
              '48-way mono': (7.73, 11.73), '2x48 mono': (10.55, 14.55), '2x48 stereo': (7.58, 11.58)}
     first.update({'20-way, 8': (17.85,), '24-way, 8': (17.81,), '26-way, 8': (17.8,)})
@@ -591,9 +591,9 @@ def test_v916_bittree_drawings():
             'WECO 2x12 1RU': (1.375, 1.25), 'WECO 3x24': (1.2625, .625), 'Micro-Video 2x48 1RU': (.225, .35), '12G+ Micro-Video 2x48': (.488, .514),
             '12G+ Micro-Video 2x32': (.514, .512), 'BNC / F bulkhead 1x16': (.781, 1.0), 'bulkhead 1x24': (.62, .72), 'DIN 1.0/2.3': (.2075, .355),
             'F connector bulkhead 1x12': (1.406, 1.25), 'Mini-WECo 2x32 1RU': (.2975, .515),
-            'Mini-WECo 3x32': (.4675, .515), 'Keystone 1x24': (.4, .7), 'XLR bulkhead': (.406, 1.05), 'CAP0271': (.2909, .49)}
+            'Mini-WECo 3x32': (.4675, .515), 'Keystone 1x24': (.4, .7), 'XLR bulkhead': (.406, 1.05), 'CAP0271': (.2909, .49), 'B24 ARTIST': (.11, .71)}
     ts = {n: v for n, v in M.VERIFIED_TEMPLATES.items() if n.startswith('Bittree')}
-    assert len(ts) == 33 and sum('checked against' in v['source'] for v in ts.values()) == 9
+    assert len(ts) == 34 and sum('checked against' in v['source'] for v in ts.values()) == 9
     w = _window(); tab = w.bays[0]; c = tab.canvas; seen = set()
     for n in ts:
         tab.cmb_mod.setCurrentText(n); APP.processEvents(); N = c.ports_count; x = [c.jack_mm(i) for i in range(N)]
@@ -652,9 +652,16 @@ def test_add_panel_dialog():
 def test_find_panel():
     """Product codes point at existing templates; search ranks exact codes first; using a code sets the product's rows."""
     ix = M.PRODUCT_INDEX; lib = dict(M.DEFAULT_TEMPLATES)
-    assert len({c for c, _, _ in ix}) == 943 and all(n in lib for _, n, _ in ix) and len(set(ix)) == len(ix)
+    assert len({c for c, _, _ in ix}) == 1898 and all(n in lib for _, n, _ in ix) and len(set(ix)) == len(ix)
     assert all(rows is None or 1 <= rows <= 6 for _, _, rows in ix)
     f = lambda q: M.find_panels(q, lib)
+    bt = {c: n for c, n, _ in ix if n.startswith('Bittree')}
+    assert len(bt) == 955 and set(bt.values()) == {n for n in lib if n.startswith('Bittree')} and not any(ch in c for c in bt for ch in '{}')
+    assert M._braces('a{b,c{1,2}}d{,x}') == ['abd', 'abdx', 'ac1d', 'ac1dx', 'ac2d', 'ac2dx']
+    for q, n in (('B96DC-FNIBS/E3 M2OU12B', '968 / PS96DB25i'), ('b96dcnnsste3m2ou7b', '969 2x48 TT 2RU'), ('B96DC-HNRSH/ID S2OU7B', '968 2x48 TT stereo-spaced 1.5RU'),
+                 ('B64T-AV75', 'Mini-WECo 2x32 1.5RU'), ('B48DC-FNPLT/E90 M2OU7L', '489 long-frame 2x24 2RU'), ('B24E3ARTIST/D', 'B24 ARTIST'), ('DSGIGE124D', 'DSGIGE124D')):
+        assert f(q)[0][0].startswith('Bittree ' + n), q
+    assert len({n for n, _, _ in f('B96DC')[:7]}) == 7                                    # a short code shows every model first
     bnc = 'Canford BNC / DIN 1.0/2.3 / Micro BNC panel 16-way, 27.53 mm (48-4741)'
     for q in ('48-4741', '484741', ' 48 4741 '): assert f(q)[0] == (bnc, '48-4741', 2), q
     assert f('AV-C224E1')[0][0] == 'AVP WECO / longframe 2x24 1RU (E1)'                  # exact before AV-C224E15

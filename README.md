@@ -47,15 +47,15 @@ If the two values are the same, choose **More info → Run anyway**. If they dif
   calibration line is printed on every page; long panels are split into left/right halves that each fit
   their own cut line.
 - **Templates** — factory templates (TT/Bantam, BNC, Mini-WECO, 12G) plus your own custom panels;
-  **184 models with manufacturer dimensions** — Canare patchbays and jack panels, Canford MUSA, BNC, XLR, RJ45, fibre and tailboard panels, Mosses & Mitchell B-gauge / bantam, Bittree TT / Mini-WECo / keystone, Neutrik / Rean, AVP, Argosy, CommScope (see below), plus Neutrik NYS-SPP-L1, Switchcraft StudioPatch 9625 and TT EZ NORM measured on the makers' drawings.
+  **185 models with manufacturer dimensions** — Canare patchbays and jack panels, Canford MUSA, BNC, XLR, RJ45, fibre and tailboard panels, Mosses & Mitchell B-gauge / bantam, Bittree TT / Mini-WECo / keystone, Neutrik / Rean, AVP, Argosy, CommScope (see below), plus Neutrik NYS-SPP-L1, Switchcraft StudioPatch 9625 and TT EZ NORM measured on the makers' drawings.
 - **Template library kept next to the program** — your custom templates are found however the app is started
   (double-clicked project, shortcut, other folder); the previous library is kept as `.bak` on every save.
 - **Editing** — per-label text, font, size (auto-fit or points), bold/italic, top colour bar, one- or
   two-line labels, merge/split (never across a centre gap), up to 20 bays per project.
 - **Live preview** — rack-style front view with hover tooltips, overflow warnings (red dashed) and
   a dimension read-out.
-- **Find a panel by product code** — **🔎 Find panel** (Ctrl+F): type `48-4741`, `AV-C224E1`, or words such as `bantam 2x48`. 943 product codes
-  of Canford, Mosses & Mitchell, AVP and Argosy lead to the right template, and a Canford code also sets the number of rows of that product.
+- **Find a panel by product code** — **🔎 Find panel** (Ctrl+F): type `48-4741`, `AV-C224E1`, or words such as `bantam 2x48`. 1898 product codes
+  of Bittree, Canford, Mosses & Mitchell, AVP and Argosy lead to the right template, and a Canford code also sets the number of rows of that product.
 - **Excel round-trip** — export/import all bays and parameters (`.xlsx`).
 - **Projects** — `.jackstrip` files (JSON).
 - **Portable EXE** — single file, branded splash while it starts.
@@ -240,8 +240,9 @@ DS800-04 = 9 in, DS430-10 = 16.9 in), which also lists the patchbays each strip 
 | Bittree 12G+ DIN 1.0/2.3 / Micro BNC bulkhead 2x48 1RU (DS430-15) | 48 | 2 | 9.017 | 5.27 | 434.34 × 9.52 | BH-B248A2B12D / BH-B248A2B12M |
 | Bittree F connector bulkhead 1x12 1RU (DS580-10) | 12 | 1 | 31.75 | 35.71 | 420.675 × 10.41 | CP0331 |
 | Bittree CAP0271 TT monitor patchbay 1x32 + MON 1RU (DS800-10) | 33 | 1 | 12.446, last 19.69 | 7.39 | 420.624 × 18.41 | CAP0271 |
+| Bittree B24 ARTIST intercom 2x24 TT 2RU, 3 strips (DS580-10SA) | 24 | 3 | 18.034 | 2.79 | 420.624 × 10.92 | B24-ARTIST-E3-AD (PDF) |
 
-Not added: BNC 1x32 (no strip on the drawing), GigE panels (positions unclear), combination panels, and panels whose template is "Coming Soon".
+Not added: BNC 1x32 (no strip on the drawing), GigE panels other than DSGIGE124D (no strip on the drawing), combination panels, and panels whose template is "Coming Soon".
 
 ### Neutrik / Rean
 Read from the panel definition files (`.ppd`) shipped with Neutrik's own label program **Patchlabel 1.0** (files dated
@@ -363,6 +364,7 @@ Print one test strip and compare it with the panel first.
 | Switchcraft StudioPatch 9625 – right half | 24 | 2 | 8.634 | 209.6 × 6.1 | 4.3 / 6.7 | drawing `9625_CD` + Switchcraft strip template |
 | Switchcraft TT EZ NORM 2x48 1.5RU | 48 | 2 | 8.636, middle 16.0 | 425.7 × 15.9 | 6.2 / 6.2 | drawings `DS368`, `DS372` |
 | Switchcraft TT EZ NORM 2x48 2RU | 48 | 2 | 8.636, middle 16.0 | 425.7 × 26.5 | 6.2 / 6.2 | drawings `DS371`, `DS373` |
+| Bittree DSGIGE124D RJ45 1x24 (4 x 6) 1RU | 24 | 1 | about 15.25, 32.4 between groups | 420.624 × 10.41 | 9.25 / 9.38 | Bittree `DSGIGE124D.dwg` |
 
 The 9625 has separate strips for each half, so use one bay for J01–J24 and one for J25–J48.
 
@@ -385,7 +387,7 @@ build_exe.bat
 Produces `dist\JackStrip_V9.16.exe` (PyInstaller, single file, icon and splash from `assets/`).
 If the bootloader splash can't be built on your Python, the script rebuilds without it automatically.
 
-**Two editions, one source.** `build_exe.bat` builds the public edition: named panels only (191 models). To build a private edition
+**Two editions, one source.** `build_exe.bat` builds the public edition: named panels only (193 models). To build a private edition
 with your own panels built in, put them in a JSON file (same fields as in `main.py`) outside the repository and run
 `build_local.bat "C:\path\local_templates.json"`; the result is `dist\JackStrip_V9.16_LOCAL.exe`. Do not publish that EXE.
 
@@ -439,8 +441,8 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 - **معايرة الطابعة:** صفحة مسطرة 200×150 مم، تقيسها وتُدخل القياس، فتُصحَّح كل طباعة لاحقة على نفس الطابعة.
 - **درجة الثقة لكل قالب:** ✅ بيانات المصنّع · 📏 مقاس (مع المصدر) · ⚠️ تقديري · ✏️ معدّل، مع تحذير قبل طباعة أبعاد غير مؤكدة.
 - **طباعة دقيقة:** الخانات تتبع خطوة الجاكات الفعلية والفجوة الوسطى والهوامش، مع خط معايرة 10 سم في كل صفحة.
-- **قوالب موثّقة:** 184 موديلاً بأبعاد من الشركة المصنّعة أو من قوالب Canford الرسمية (Canare ولوحات Canford من نوع MUSA وBNC وXLR وRJ45 وFibre وTailboard و Mosses & Mitchell و Bittree و Neutrik / Rean و AVP و Argosy و CommScope)، إضافة إلى قوالبك الخاصة.
-- **البحث برقم المنتج:** زر **🔎 Find panel** (Ctrl+F). اكتب `48-4741` أو `AV-C224E1` أو كلمات مثل `bantam 2x48`. يصل 943 رقم منتج من Canford و Mosses & Mitchell و AVP و Argosy إلى القالب المناسب، ويضبط رقم Canford عدد صفوف المنتج أيضًا.
+- **قوالب موثّقة:** 185 موديلاً بأبعاد من الشركة المصنّعة أو من قوالب Canford الرسمية (Canare ولوحات Canford من نوع MUSA وBNC وXLR وRJ45 وFibre وTailboard و Mosses & Mitchell و Bittree و Neutrik / Rean و AVP و Argosy و CommScope)، إضافة إلى قوالبك الخاصة.
+- **البحث برقم المنتج:** زر **🔎 Find panel** (Ctrl+F). اكتب `48-4741` أو `AV-C224E1` أو كلمات مثل `bantam 2x48`. يصل 1898 رقم منتج من Bittree و Canford و Mosses & Mitchell و AVP و Argosy إلى القالب المناسب، ويضبط رقم Canford عدد صفوف المنتج أيضًا.
 - **مكتبة القوالب بجانب البرنامج:** تظهر قوالبك مهما كانت طريقة فتح البرنامج، مع نسخة احتياطية `.bak` عند كل حفظ.
 - **تحرير سهل:** نص وخط ولون ودمج وتقسيم لكل ملصق، حتى 20 لوحة في المشروع الواحد.
 - **Excel:** تصدير واستيراد كامل للبيانات.
@@ -449,7 +451,7 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 **للتشغيل من الكود:** `pip install -r requirements.txt` ثم `python main.py`
 **لبناء ملف EXE:** شغّل `build_exe.bat`، وسيظهر الملف في مجلد `dist`.
 
-**نسختان من كود واحد:** ينتج `build_exe.bat` النسخة العامة، وفيها لوحات معروفة الشركة والموديل فقط (191 موديلاً). ولنسخة خاصة بقوالبك شغّل `build_local.bat "مسار ملف local_templates.json"`، فينتج `JackStrip_V9.16_LOCAL.exe`. لا تنشر هذه النسخة.
+**نسختان من كود واحد:** ينتج `build_exe.bat` النسخة العامة، وفيها لوحات معروفة الشركة والموديل فقط (193 موديلاً). ولنسخة خاصة بقوالبك شغّل `build_local.bat "مسار ملف local_templates.json"`، فينتج `JackStrip_V9.16_LOCAL.exe`. لا تنشر هذه النسخة.
 **الترخيص:** MIT — مجاني للاستخدام والتعديل والتوزيع (حتى تجارياً) بشرط إبقاء نص الترخيص واسم صاحب الحقوق. انظر `LICENSE` و `THIRD_PARTY_NOTICES.md`.
 **عند الطباعة:** اختر Actual size / 100% وليس Fit to page، ثم قِس خط المعايرة.
 **حجم الورق:** اختر A4 أو A3 بجانب زر الطباعة (بالعرض دائماً، ويُحفظ الاختيار). على **A3** تُطبع شرائط 19 إنش الكاملة (420–444 مم) **قطعة واحدة مائلة** (حوالي 22–31°) بطولها الحقيقي، لوحة واحدة في الصفحة — قُصّ على الخط المتقطع. على **A4** تُطبع الشرائط الأعرض من ~280 مم على نصفين (يسار / يمين).
