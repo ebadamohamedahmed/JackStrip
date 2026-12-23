@@ -1,10 +1,10 @@
 # -*- mode: python ; coding: utf-8 -*-
-# JackStrip PRO V9.14 - portable single-file build
+# JackStrip PRO V9.15 - portable single-file build
 # Build:  build_exe.bat
 # The bootloader splash (assets/splash.png) shows instantly while the EXE unpacks; the app closes it and
 # continues with its own live splash. Set JACKSTRIP_NO_SPLASH=1 to build without it (fallback).
 # Editions: build_exe.bat = GitHub edition (no private data). build_local.bat sets JACKSTRIP_LOCAL to a private
-# template file, which is bundled as local_templates.json and gives JackStrip_V9.14_LOCAL.exe.
+# template file, which is bundled as local_templates.json and gives JackStrip_V9.15_LOCAL.exe.
 import os
 import shutil
 LOCAL = os.environ.get('JACKSTRIP_LOCAL', '')
@@ -45,7 +45,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='JackStrip_V9.14' + ('_LOCAL' if LOCAL else ''),
+    name='JackStrip_V9.15' + ('_LOCAL' if LOCAL else ''),
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

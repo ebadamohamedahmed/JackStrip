@@ -4,6 +4,7 @@ import os
 import json
 import base64
 import hashlib
+import re
 import time
 import datetime
 from PySide6.QtWidgets import *
@@ -17,7 +18,7 @@ ENCRYPTED_DB_FILE = 'patch_templates_library.enc'
 DB_KEY = bytes.fromhex('70eb2084643cb1c291d35021ba5e3d6e5e484b740d6c1982f606c34743c1a038')   # template-library key (fixed: existing libraries must keep opening)
 
 APP_NAME = 'JackStrip PRO'
-APP_VERSION = 'V9.14'
+APP_VERSION = 'V9.15'
 UI_FONT = 'Segoe UI'      # resolved to the best installed UI font in apply_theme()
 
 # 🎨 JackStrip identity — Ink/Slate surfaces, Signal Cyan accent, Tally Amber selection (see branding/BRAND.md)
@@ -1030,6 +1031,117 @@ DEFAULT_TEMPLATES.update(VERIFIED_TEMPLATES)   # factory templates: protected fr
 PUBLIC_NAMES = frozenset(DEFAULT_TEMPLATES)
 
 # ─────────────────────────────────────────────────────────────
+# 🔎 Product codes (V9.15) — which template a product uses, so a panel can be found by its catalogue number
+# Canford: every product page of canford.co.uk that links a strip template was read on 23-12-2026; the row count is taken from the
+#   product title. Pages whose connector count differs from the template were left out. "4000~4002" = 4000, 4001, 4002.
+# Mosses & Mitchell and AVP codes are read from the templates' own source text.
+# ─────────────────────────────────────────────────────────────
+_BNC_N = 'Canford BNC / DIN 1.0/2.3 / Micro BNC panel '
+_CANFORD_CODES = {
+    'Canford BNC panel 12-way, 37.55 mm (48-4751, 48-4791)': '1=48:4000~4001,4051,4071,4751,4771|2=48:4008~4009,4055,4075,4161,4165,4755,4775,4791,4795|3=48:4016~4017,4059,4079,4759,4779|4=48:4024~4025,4064,4084,4764,4784',
+    _BNC_N + '16-way, 27.53 mm (48-4741)': '1=48:3772,4002~4003,4052,4072,4752,4772|2=48:3100~3101,3120~3121,4010~4011,4056,4076,4162,4166,4171,4174,4741,4744,4756,4776,4792,4796|3=48:4018~4019,4061,4081,4761,4781|4=48:4026~4027,4065,4085,4765,4785',
+    _BNC_N + '20-way, 21.74 mm (48-4742)': '1=48:3773,4004~4005,4040~4041,4044~4045,4053,4073,4753,4773|2=48:3102~3103,3122~3123,4012~4013,4057,4077,4163,4167,4172,4175,4742,4745,4757,4777,4793,4797|3=48:4020~4021,4062,4082,4762,4782|4=48:4028~4029,4066,4086,4766,4786',
+    _BNC_N + '24-way, 17.96 mm (48-4014)': '1=48:4006~4007,4042~4043,4046~4047|2=48:3104~3105,3124~3125,4014~4015|3=48:4022~4023|4=48:4030~4031',
+    'Canford BNC 12G panel 1U 2x24, 18.13 mm (48-4743)': '1=48:3774,4054,4074,4754,4774|2=48:4058,4078,4173,4176,4743,4746,4758,4778|3=48:4063,4083,4763,4783|4=48:4067,4087,4767,4787',
+    'Canford BNC 12G panel 2U angled 2x24, 18.05 mm (48-4794)': '2=48:4164,4168,4794,4798',
+    'Canford DIN 1.0/2.3 / Micro BNC panel 1U 2x32 (48-3106)': '2=48:3106~3107,3126~3127',
+    'Canford DIN 1.0/2.3 / Micro BNC panel 1U 2x48 (48-3108)': '2=48:3108~3109,3128~3129',
+    'Canford microMUSA 12G UHD 1U 2x48 (48-4511)': '2=48:4511~4513',
+    'Canford B-Gauge jackfield 1U 2x20 mono-pitch (45-4210)': '2=45:4210~4211',
+    'Canford B-Gauge jackfield 1U 2x24 mono-pitch (45-4220)': '2=45:4220~4221',
+    'Canford B-Gauge jackfield 1U 2x26 mono-pitch (45-4230)': '2=45:4230~4231',
+    'Canford Bantam jackfield 1U 2x48 mono-pitch, centre-space (45-4150)': '2=45:4150~4151',
+    'Canford MUSA 3G HD 1U 2x20 (48-4314/4315)': '2=48:4314~4315,4322',
+    'Canford MUSA 3G HD 1U 2x24 (48-4318/4319)': '2=48:4318~4319,4323',
+    'Canford MUSA 3G HD 1U 2x26 (48-4320/4321)': '2=48:4320~4321,4324',
+    'Canford MUSA 3G HD 1U 2x32 / microMUSA (48-4381/4383)': '2=48:4381~4383,4506~4508',
+    'Canford MUSA 3G HD 2U 3x16, two-way / monitoring (48-4370)': '3=48:4370~4371',
+    'Canford MUSA 3G HD 2U 2x20 (48-4344/4345)': '2=48:4344~4345|3=48:4374~4375|4=48:4350~4351',
+    'Canford MUSA 3G HD 2U 2x24 (48-4348/4349)': '2=48:4348~4349|3=48:4378~4379|4=48:4352~4353',
+    'Canford microMUSA 12G UHD 1U 2x24 (48-4501)': '2=48:4501~4503',
+    'Canford 4.1mm connection panel 32-way PA1/114': '1=45:101~102',
+    'Canford termination panel 1U 1x12 9-pin D-sub': '1=45:3380~3381',
+    'Canford XLR / universal panel 16-way, 27 mm (45-3300)': '1=45:3300~3303,3308~3309,3318~3325,3331,3351,3387,3390~3391 46:542,545,552,555,562,565|2=45:3304~3307,3314~3317,3388,3392~3393,3396~3398|3=45:3310~3313,3389,3394~3395',
+    'Canford universal connection panel 8-way (45-3355)': '1=45:3329,3355~3357',
+    'Canford universal connection panel 12-way (45-3365)': '1=45:3330,3365~3367',
+    'Canford universal connection panel, half rack 7-way (45-3370)': '1=45:3370~3372|2=45:3373~3375|3=45:3376~3378',
+    'Canford RJ45 PRO patch panel 1x8 (45-3440)': '1=45:3420~3421,3440~3441,3460~3461,3531,3534,3550~3551,3591,3594',
+    'Canford RJ45 PRO patch panel 1x16 (45-3444)': '1=45:3424~3425,3444~3445,3464~3465,3532,3535,3554~3555,3592,3595',
+    'Canford RJ45 PRO patch panel 1x24 (45-3448)': '1=45:3428~3429,3448~3449,3468~3469,3533,3536,3558~3559,3593,3596',
+    'Canford Ethercon termination panel 1x8 (46-551)': '1=46:541,544,551,554,561,564',
+    'Canford Keystone connection panel 1x8 (44-3795)': '1=44:3795~3796',
+    'Canford Keystone connection panel 1x16 (44-3793)': '1=44:3793~3794',
+    'Canford Keystone connection panel 1x24 (44-3791)': '1=44:3791~3792',
+    'Canford opticalCON panel 8-way (46-3480)': '1=46:3480,3483,3490,3493',
+    'Canford opticalCON panel 12-way (46-3481)': '1=46:3481,3484,3491,3494',
+    'Canford opticalCON / fibre panel 16-way, 26.5 mm (46-3482)': '1=46:3482,3485,3492,3495,3587~3589,3607~3609,3627~3629,3647~3649,3667~3669,3707~3709,3727~3729,3847~3849,3867~3869,3887~3889,3907~3909,3927~3929,3947~3949,3967~3969',
+    'Canford fibre panel LC duplex 20-way (46-3671)': '1=46:3591~3593,3611~3613,3631~3633,3651~3653,3671~3673,3691~3693,3711~3713,3731~3733,3831~3833,3851~3853,3871~3873,3891~3893,3911~3913,3931~3933,3951~3953,3971~3973',
+    'Canford fibre panel LC duplex 24-way (46-3674)': '1=46:3514~3516,3554~3556,3594~3596,3614~3616,3634~3636,3654~3656,3674~3676,3694~3696,3714~3716,3734~3736,3754~3756,3794~3796,3834~3836,3854~3856,3874~3876,3894~3896,3914~3916,3934~3936,3954~3956,3974~3976|2=46:3534~3536,3574~3576,3774~3776,3814~3816',
+    'Canford fibre panel SC simplex 16-way (46-3587)': '1=46:3507~3509,3547~3549,3587~3589,3747~3749,3787~3789|2=46:3527~3529,3567~3569,3767~3769,3807~3809',
+    'Canford fibre panel ST 20-way (46-3511)': '1=46:3511~3513,3551~3553,3791~3793|2=46:3531~3533,3571~3573,3771~3773,3811~3813',
+    'Canford tailboard panel 2U 2-way (47-9165)': '1=47:9160,9165,9310,9315',
+    'Canford tailboard panel 2U 4-way (47-8586)': '1=44:8801,8806 47:8581,8586,9101,9106,9111,9116,9131,9136,9141,9146,9161,9166,9221,9226,9231,9236,9251,9256,9261,9266,9271,9274,9281,9286,9291,9296,9301,9306,9311,9316,9362,9372,9382,9392,9412,9422,9432,9442,9452,9462,9472,9482,9512,9522,9532,9542',
+    'Canford tailboard panel 2U 5-way (47-8587)': '1=44:8802,8807 47:8582,8587,9102,9107,9112,9117,9132,9137,9142,9147,9222,9227,9232,9237,9252,9257,9262,9267,9272,9275,9282,9287,9292,9297,9302,9307,9363,9373,9383,9393,9413,9423,9433,9443,9453,9463,9473,9483,9513,9523,9533,9543',
+    'Canford tailboard panel 2U 6-way (47-8588)': '1=44:8803,8808 47:8583,8588,9103,9108,9113,9118,9133,9138,9143,9148,9162,9167,9223,9228,9233,9238,9253,9258,9263,9268,9283,9288,9293,9298,9312,9317,9364,9374,9384,9394,9414,9424,9434,9444,9454,9464,9474,9484,9514,9524,9534,9544',
+    'Canford tailboard panel 2U 7-way (47-8589)': '1=44:8804,8809 47:8584,8589,9104,9109,9114,9119,9134,9139,9144,9149,9224,9229,9234,9239,9254,9259,9264,9269,9284,9289,9294,9299,9365,9375,9385,9395,9415,9425,9435,9445,9455,9465,9475,9485,9515,9525,9535,9545',
+    'Canford tailboard panel 2U 8-way (47-9551)': '1=44:8811~8812 47:9163,9168,9218~9219,9313,9318,9366,9376,9386,9396,9416,9426,9436,9446,9456,9466,9476,9486,9491~9498,9501~9508,9516,9526,9536,9546,9551~9554 50:2408,2418,2428,2438,2448,2458,2468,2478',
+    'Canford DVI feedthrough panel 1U 4-way (45-3521)': '1=45:3521~3523',
+    'Canford DVI feedthrough panel 1U 6-way (45-3524)': '1=45:3524~3526',
+    'Mosses & Mitchell B-gauge 20-way, 8 mm strip (45-120 to 820)': '1=45:120|2=45:220,720|3=45:320,820|4=45:420|5=45:520|6=45:620',
+    'Mosses & Mitchell B-gauge 24-way, 8 mm strip (45-124 to 824)': '1=45:124|2=45:224,724|3=45:324,824|4=45:424|5=45:524|6=45:624',
+    'Mosses & Mitchell B-gauge 26-way, 8 mm strip (45-126 to 826)': '1=45:126|2=45:226,726|3=45:326,826|4=45:426|5=45:526|6=45:626',
+}
+
+def _expand_codes(text):
+    """'2=48:10~12,15 45:7' → (code, rows) pairs."""
+    for part in text.split('|'):
+        rows, groups = part.split('=')
+        for g in groups.split():
+            pre, nums = g.split(':')
+            for n in nums.split(','):
+                a, _, b = n.partition('~')
+                for k in range(int(a), int(b or a) + 1): yield f'{pre}-{k}', int(rows)
+
+def _norm_code(s): return re.sub(r'[^a-z0-9]', '', s.lower())
+
+def _build_product_index():
+    out = []
+    for name, text in _CANFORD_CODES.items():
+        out += [(code, name, rows) for code, rows in _expand_codes(text)]
+    for name, t in VERIFIED_TEMPLATES.items():
+        src = t.get('source', '')
+        if name.startswith('Mosses & Mitchell') and name not in _CANFORD_CODES:
+            m = re.search(r'for Mosses & Mitchell 45-([\d, ]+):', src)
+            out += [(f'45-{c.strip()}', name, None) for c in m.group(1).split(',')]
+        elif name.startswith('AVP '):
+            m = re.search(r'Fits (.+?)\. label_width', src)
+            for item in m.group(1).split(','):                    # "AJ/AM/AU-A224E1" → AJ-A224E1, AM-A224E1, AU-A224E1
+                pre, _, model = item.strip().partition('-')
+                out += [(f'{x}-{model}', name, None) for x in pre.split('/')]
+    return out
+
+PRODUCT_INDEX = _build_product_index()          # (product code, template name, rows or None)
+
+def find_panels(query, library, limit=60):
+    """Search by product code or by words. Returns [(template name, product code or '', rows or None)], best match first."""
+    q = _norm_code(query); words = query.lower().replace('×', 'x').replace('m&m', 'mosses').split()
+    if not q: return [(n, '', None) for n in library][:limit]
+    out, seen = [], set()
+    def add(n, code='', rows=None):
+        if n in library and (n, code) not in seen and not (not code and any(k[0] == n for k in seen)):
+            seen.add((n, code)); out.append((n, code, rows))
+    if len(q) >= 3 and any(ch.isdigit() for ch in q):
+        for exact in (True, False):
+            for code, n, rows in PRODUCT_INDEX:
+                c = _norm_code(code)
+                if (c == q) if exact else (c.startswith(q) or c.partition(q)[1] and len(q) >= 4): add(n, code, rows)
+    for n in library:
+        if all(w in n.lower() for w in words): add(n)
+    for n, t in library.items():
+        if all(w in f"{n} {t.get('category', '')} {t.get('source', '')}".lower() for w in words): add(n)
+    return out[:limit]
+
+# ─────────────────────────────────────────────────────────────
 # 🏠 Editions — one source, two builds
 #    GitHub edition: build_exe.bat, no private data.
 #    Local edition : build_local.bat bundles the file named by JACKSTRIP_LOCAL as local_templates.json inside the EXE.
@@ -1743,6 +1855,55 @@ class PatchPanelCanvas(QWidget):
             for k, i in found.items(): self.sel[k].add(i)
             self.selectionChanged.emit(); self.update()
 
+class FindPanelDialog(QDialog):
+    """🔎 Find a panel model by product code ("48-4741") or by words ("bantam 2x48")."""
+    def __init__(self, library, parent=None):
+        super().__init__(parent)
+        self.library = library; self.result_item = None
+        self.setWindowTitle('Find panel'); self.resize(720, 460)
+        v = QVBoxLayout(self); v.setContentsMargins(16, 16, 16, 16); v.setSpacing(10)
+        self.edit = QLineEdit(); self.edit.setClearButtonEnabled(True)
+        self.edit.setPlaceholderText('Product code (48-4741, AV-C224E1) or words (bantam 2x48, rj45, tailboard)')
+        self.edit.textChanged.connect(self.refresh); self.edit.installEventFilter(self); v.addWidget(self.edit)
+        self.list = QListWidget(); self.list.itemDoubleClicked.connect(lambda _: self.accept()); v.addWidget(self.list, 1)
+        self.info = QLabel(); self.info.setObjectName('CardHint'); self.info.setWordWrap(True); v.addWidget(self.info)
+        btns = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        self.b_ok = btns.button(QDialogButtonBox.Ok); self.b_ok.setText('Use this panel'); self.b_ok.setObjectName('Primary')
+        btns.accepted.connect(self.accept); btns.rejected.connect(self.reject); v.addWidget(btns)
+        self.list.currentRowChanged.connect(self.show_info)
+        self.refresh(''); self.edit.setFocus()
+
+    def refresh(self, text):
+        self.found = find_panels(text, self.library)
+        self.list.clear()
+        for n, code, rows in self.found:
+            lvl = template_confidence(self.library[n])
+            it = QListWidgetItem((f'{code}   →   ' if code else '') + n + (f'   ·   {rows} row' + ('s' if rows > 1 else '') if rows else ''))
+            it.setIcon(QIcon(color_swatch(conf_color(lvl), 10))); it.setToolTip(conf_label(lvl)); self.list.addItem(it)
+        self.b_ok.setEnabled(bool(self.found))
+        if self.found: self.list.setCurrentRow(0)
+        else: self.info.setText('No panel found. Try fewer words, or measure the panel and add it with ➕ Add panel.')
+
+    def show_info(self, i):
+        if not 0 <= i < len(self.found): return
+        n, code, rows = self.found[i]; t = self.library[n]
+        twin = {m for m, c, _ in self.found if code and c == code} - {n}
+        msg = f"{conf_label(template_confidence(t))}  ·  strip {t.get('total_length', 0):g} × {t.get('label_height', 0):g} mm"
+        if rows and rows > len(ROWS): msg += f'\nThis product has {rows} rows; a bay holds {len(ROWS)}. Use a second bay for the others.'
+        if twin: msg += '\nThe dealer lists more than one strip template for this product. Compare a test strip with the panel.'
+        self.info.setText(msg)
+
+    def eventFilter(self, obj, e):
+        if obj is self.edit and e.type() == QEvent.KeyPress and e.key() in (Qt.Key_Up, Qt.Key_Down):      # arrows move in the list
+            r = self.list.currentRow() + (1 if e.key() == Qt.Key_Down else -1)
+            if 0 <= r < self.list.count(): self.list.setCurrentRow(r)
+            return True
+        return super().eventFilter(obj, e)
+
+    def accept(self):
+        i = self.list.currentRow()
+        if 0 <= i < len(self.found): self.result_item = self.found[i]; super().accept()
+
 class SingleBayTab(QWidget):
     statusChanged = Signal()
 
@@ -1790,7 +1951,9 @@ class SingleBayTab(QWidget):
         hdr = QHBoxLayout()
         self.lbl_view = QLabel(); self.lbl_view.setObjectName('CardTitle')
         hint = QLabel('Click to select  ·  Ctrl / Shift + click for multi-select  ·  Ctrl+M merge'); hint.setObjectName('CardHint')
-        hdr.addWidget(self.lbl_view); hdr.addStretch(); hdr.addWidget(hint); cl.addLayout(hdr)
+        self.b_find = QPushButton('🔎  Find panel'); self.b_find.setToolTip('Find a panel by product code or by words  (Ctrl+F)')
+        self.b_find.setCursor(Qt.PointingHandCursor); self.b_find.clicked.connect(self.open_find)
+        hdr.addWidget(self.lbl_view); hdr.addSpacing(10); hdr.addWidget(self.b_find); hdr.addStretch(); hdr.addWidget(hint); self.lbl_hint = hint; cl.addLayout(hdr)
 
         self.canvas = PatchPanelCanvas()
         self.canvas.bay_id = f'PB-{bay_index:02d}'
@@ -1857,6 +2020,20 @@ class SingleBayTab(QWidget):
             c.jack_x = clean_jack_x(t.get('jack_x'), c.ports_count, c.total_length)
             c.confidence, c.conf_source = template_confidence(t), t.get('source', '')
             c.clear_selection(); c.normalize(); self.sync_toolbar(); c.update()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e); self.lbl_hint.setVisible(self.width() >= 1250)      # room for long model names first
+
+    def open_find(self):
+        d = FindPanelDialog(self.library, self)
+        if d.exec() == QDialog.Accepted and d.result_item: self.use_panel(*d.result_item)
+
+    def use_panel(self, name, code='', rows=None):
+        """Apply a template; a product code also sets the product's own number of rows (up to 3 per bay)."""
+        if name not in self.library: return
+        self.set_model_text(name); self.mod_sel(name)
+        if rows and min(rows, len(ROWS)) != self.canvas.rows_count:
+            self.canvas.rows_count = min(rows, len(ROWS)); self.canvas.normalize(); self.sync_toolbar(); self.canvas.update()
 
     def open_tune(self):
         c = self.canvas
@@ -2076,7 +2253,7 @@ class JackStripApp(QMainWindow):
             t = self.tw.currentWidget()
             if t: getattr(t, name)()
         for seq, fn in (('Ctrl+N', self.nw_p), ('Ctrl+O', self.op_p), ('Ctrl+S', self.sv_p), ('Ctrl+P', self.prv),
-                        ('Ctrl+M', lambda: on_tab('mrg')), ('Ctrl+Shift+M', lambda: on_tab('splt'))):
+                        ('Ctrl+F', lambda: on_tab('open_find')), ('Ctrl+M', lambda: on_tab('mrg')), ('Ctrl+Shift+M', lambda: on_tab('splt'))):
             QShortcut(QKeySequence(seq), self, fn)
         self.update_status()
 

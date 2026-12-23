@@ -538,6 +538,30 @@ def test_v914_canford_panels():
     w.close()
 
 
+
+def test_find_panel():
+    """Product codes point at existing templates; search ranks exact codes first; using a code sets the product's rows."""
+    ix = M.PRODUCT_INDEX; lib = dict(M.DEFAULT_TEMPLATES)
+    assert len({c for c, _, _ in ix}) == 900 and all(n in lib for _, n, _ in ix) and len(set(ix)) == len(ix)
+    assert all(rows is None or 1 <= rows <= 6 for _, _, rows in ix)
+    f = lambda q: M.find_panels(q, lib)
+    bnc = 'Canford BNC / DIN 1.0/2.3 / Micro BNC panel 16-way, 27.53 mm (48-4741)'
+    for q in ('48-4741', '484741', ' 48 4741 '): assert f(q)[0] == (bnc, '48-4741', 2), q
+    assert f('AV-C224E1')[0][0] == 'AVP WECO / longframe 2x24 1RU (E1)'                  # exact before AV-C224E15
+    assert {n for n, c, _ in f('46-3587') if c == '46-3587'} == {'Canford opticalCON / fibre panel 16-way, 26.5 mm (46-3482)',
+                                                                 'Canford fibre panel SC simplex 16-way (46-3587)'}
+    assert all('RJ45' in n for n, _, _ in f('rj45')) and f('M&M bantam') and f('zzz') == [] and len(f('')) == 60
+    lib['My own XLR box'] = dict(BANTAM); assert f('own xlr')[0][0] == 'My own XLR box'
+    w = _window(); t = w.bays[0]; c = t.canvas; c.A_l1_txt[0] = 'KEEP'
+    d = M.FindPanelDialog(w.library, t); d.edit.setText('48-4764'); d.accept(); assert d.result_item[2] == 4 and 'second bay' in d.info.text()
+    t.use_panel(*d.result_item); assert c.ports_count == 12 and c.rows_count == 3 and c.confidence == 'manufacturer' and c.A_l1_txt[0] == 'KEEP'
+    assert t.cmb_mod.currentText() == c.panel_model
+    t.use_panel(bnc, '48-3772', 1); assert c.rows_count == 1
+    t.use_panel(bnc); assert c.rows_count == 2                                            # without a code: the template's own rows
+    d.edit.setText('zzz'); d.result_item = None; d.accept(); assert d.result_item is None
+    w.close()
+
+
 def test_editions():
     """GitHub edition carries no private panel; the local edition adds them, protected, and never loses them on save."""
     import importlib.util

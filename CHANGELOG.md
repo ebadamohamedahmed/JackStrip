@@ -1,3 +1,15 @@
+# JackStrip PRO — V9.15 (23-12-2026)
+
+## Find a panel by product code
+- **🔎 Find panel** (Ctrl+F): search by product code or by words. **900 product codes** (Canford, Mosses & Mitchell, AVP) lead to their template;
+  spaces and dashes don't matter, and part of a code is enough. Your own templates are found by name.
+- A Canford code also sets the number of rows of that product. Products with more than 3 rows need a second bay; the dialog says so.
+- If the dealer lists two strip templates for one product, both are shown with a note.
+- Codes come from Canford's product pages (read 23-12-2026) and from the AVP and Mosses & Mitchell template sources.
+  No new dimensions: still 131 factory templates.
+
+---
+
 # JackStrip PRO — V9.14 (23-12-2026)
 
 ## Template library — 38 Canford panels added (88 → 126 manufacturer models ✅)
