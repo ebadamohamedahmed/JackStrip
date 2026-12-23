@@ -1,4 +1,4 @@
-# JackStrip PRO — next version (in progress, not released)
+# JackStrip PRO — V9.17 (23-12-2026)
 
 ## Projects
 - **Save** (Ctrl+S) writes to the project's own file without asking again; **Save as** (Ctrl+Shift+S) and the recent projects are under ▾ next to Save.
@@ -11,10 +11,6 @@
 - **Enter** / Shift+Enter: next / previous label, ↑ ↓: the label above / below. **Shift + click** selects a range, Ctrl + click adds or removes, Ctrl+A the row.
 - **🔢 Fill** (Ctrl+L): `CAM #` or `CAM ##` as a series with first number, step and labels per number (2 for L / R pairs), or names from a list.
 - **Paste from Excel** into the selected label: a column, a row, or a block of several lines. Ctrl+C copies the selected labels, also for another row or bay.
-
----
-
-# JackStrip PRO — V9.17 (23-12-2026)
 
 ## Wiring schedule
 - **📋 Wiring** (Ctrl+W): signal, cable number, device and notes for every jack, next to the labels from the strips. Numbers cables automatically,
