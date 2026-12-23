@@ -288,7 +288,7 @@ def test_v98_manufacturer_templates():
 
 def test_v99_bittree_templates():
     bt = {k: v for k, v in M.VERIFIED_TEMPLATES.items() if k.startswith('Bittree')}
-    assert len(bt) == 32
+    assert len(bt) == 33
     t = bt['Bittree 968 / PS96DB25i 2x48 TT 1RU (DS250-10)']
     assert (t['ports'], t['rows'], t['spacing'], t['total_length'], t['label_height']) == (48, 2, 8.509, 420.624, 5.59)
     t = bt['Bittree Mini-WECo 2x32 2RU (DS870-10)']
@@ -495,7 +495,7 @@ def test_three_strip_panels():
 def test_mosses_mitchell_templates():
     """19 layouts; first-jack distances as printed on Canford's DWG templates, strip ends symmetric."""
     mm = {n: t for n, t in M.VERIFIED_TEMPLATES.items() if n.startswith('Mosses & Mitchell')}
-    assert len(mm) == 19 and len(M.VERIFIED_TEMPLATES) == 183 and len(M.PUBLIC_NAMES) == 190
+    assert len(mm) == 19 and len(M.VERIFIED_TEMPLATES) == 184 and len(M.PUBLIC_NAMES) == 191
     first = {'2x20': (19.05, 20.55), '2x24': (19.01, 20.51), '2x26': (19.0, 20.5), '2x32': (16.0, 17.5), '40-way': (8.37, 12.37),
              '48-way mono': (7.73, 11.73), '2x48 mono': (10.55, 14.55), '2x48 stereo': (7.58, 11.58)}
     first.update({'20-way, 8': (17.85,), '24-way, 8': (17.81,), '26-way, 8': (17.8,)})
@@ -590,9 +590,10 @@ def test_v916_bittree_drawings():
     want = {'968 / PS96DB25i 2x48 TT 1RU': (.295, .560), '968 2x48 TT stereo-spaced 2RU': (.216, .500), '488 long-frame': (1.0925, .625),
             'WECO 2x12 1RU': (1.375, 1.25), 'WECO 3x24': (1.2625, .625), 'Micro-Video 2x48 1RU': (.225, .35), '12G+ Micro-Video 2x48': (.488, .514),
             '12G+ Micro-Video 2x32': (.514, .512), 'BNC / F bulkhead 1x16': (.781, 1.0), 'bulkhead 1x24': (.62, .72), 'DIN 1.0/2.3': (.2075, .355),
-            'F connector bulkhead 1x12': (1.406, 1.25), 'Mini-WECo 2x32 1RU': (.2975, .515)}
+            'F connector bulkhead 1x12': (1.406, 1.25), 'Mini-WECo 2x32 1RU': (.2975, .515),
+            'Mini-WECo 3x32': (.4675, .515), 'Keystone 1x24': (.4, .7), 'XLR bulkhead': (.406, 1.05), 'CAP0271': (.2909, .49)}
     ts = {n: v for n, v in M.VERIFIED_TEMPLATES.items() if n.startswith('Bittree')}
-    assert len(ts) == 32
+    assert len(ts) == 33 and sum('checked against' in v['source'] for v in ts.values()) == 9
     w = _window(); tab = w.bays[0]; c = tab.canvas; seen = set()
     for n in ts:
         tab.cmb_mod.setCurrentText(n); APP.processEvents(); N = c.ports_count; x = [c.jack_mm(i) for i in range(N)]

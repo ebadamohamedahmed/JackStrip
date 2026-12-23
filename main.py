@@ -1171,7 +1171,17 @@ VERIFIED_TEMPLATES.update({
     'Bittree 12G+ DIN 1.0/2.3 / Micro BNC bulkhead 2x48 1RU (DS430-15)':
         _bt_dwg(_even(.2075, .355, 48), 2, _BNC, 17.1, 9.52, 'BH-B248A2B12D / BH-B248A2B12M', 'DS430-15', 'BH-B248 with DIN 1.0/2.3 or Micro BNC; height 9.52 mm = visible area of the strip'),
     'Bittree F connector bulkhead 1x12 1RU (DS580-10)':  _bt_dwg(_even(1.406, 1.25, 12), 1, _BNC, 16.562, 10.41, 'CP0331', 'DS580-10', 'F connector 1x12 1RU CP0331'),
+    'Bittree CAP0271 TT monitor patchbay 1x32 + MON 1RU (DS800-10)':
+        _bt_dwg([*_even(.2909, .49, 32), 16.2559], 1, 'Audio', 16.56, 18.41, 'e-coustic-systems-monitor-patchbay-tt-audio-CAP0271', 'DS800-10',
+                'CAP0271; port 33 = MON jack, 0.775 in after jack 32', even=False),
 })
+# Compared with the panel's own drawing after V9.16 (16 more DWG files, 23-12-2026): jack positions agree within 0.03 mm, no value changed.
+for _n, _d in {'968 / PS96DB25i 2x48 TT 1RU (DS250-10)': 'PS9625I', '968 / 969 / PS96DB25F 2x48 TT 1.5RU (DS800-10)': 'PS9625F',
+               'Mini-WECo 1x32 1RU (DS800-10)': 'B32S1MWNHD / S32S-1MWNBK', 'Mini-WECo 2x32 1RU (DS250-10)': 'B64S2MWTHD',
+               'Mini-WECo 2x32 1.5RU (DS800-10)': 'B64H2MWTHD / S64H-1MWNBK', 'Mini-WECo 2x32 2RU (DS870-10)': 'B64T2MWTHD / S64T-1MWNBK',
+               'Mini-WECo 3x32 2RU (DS430-10)': 'B96T2MWTHD / S96T-1MWNBK', 'Keystone 1x24 1RU (DS430-10)': 'DSKP124B-LC',
+               'XLR bulkhead / PS16DB25QX 1x16 1RU (DS380-10)': 'PS1625QXF / PS1625QXX / SBC100-4'}.items():
+    VERIFIED_TEMPLATES['Bittree ' + _n]['source'] += f' Jack positions checked against Bittree panel drawing {_d}.dwg.'
 # 📏 MEASURED ON MANUFACTURER DRAWINGS (added V9.12, 23-12-2026) — some values are not printed as numbers, so NOT "manufacturer".
 # Neutrik NYS-SPP-L1: neutrik.com DXF nys-spp-l1-2.dxf (front view, scale 0.616 from the printed 483 mm width): jack circles
 #   11.088 units apart = 18.000 mm; label recess between the vertical lines 99.2001 and 364.3567 = 430.45 mm, 6.06 mm high;

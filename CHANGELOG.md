@@ -1,5 +1,10 @@
 # JackStrip PRO — next version (in progress, not released)
 
+## Template library (183 → 184 manufacturer models ✅)
+- **Bittree CAP0271** TT monitor patchbay, 1x32 plus the MON jack, from its panel drawing.
+- Nine Bittree templates (968 / PS96DB25i and F, all Mini-WECo, Keystone, XLR / PS16DB25QX) compared with their own panel drawings: positions agree
+  within 0.03 mm, no change needed.
+
 ## Fixed
 - **Add panel** and **Adjust**: OK and Cancel stay visible on small or strongly scaled screens; the fields scroll.
 - **Add panel** no longer closes without saving when the name is empty, refuses names of built-in panels (they were lost after a restart), asks before
