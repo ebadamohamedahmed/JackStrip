@@ -1,5 +1,19 @@
 # JackStrip PRO — next version (in progress, not released)
 
+## Wiring schedule
+- **📋 Wiring** (Ctrl+W): signal, cable number, device and notes for every jack, next to the labels from the strips. Numbers cables automatically,
+  warns about a cable number used twice, copies and pastes cells to and from Excel.
+- **Export Excel**: a formatted schedule with From, To, signal, labels, paired jack and notes; filter, frozen header, header on every printed page.
+- The data is saved in the project and is part of the Excel export / import. It is never printed on the strips. Older versions ignore it.
+
+## Undo and redo
+- **Ctrl+Z / Ctrl+Y** or ↶ ↷: texts, fonts, colours, merge / split, panel model, Adjust, number of bays, wiring data and Excel import; 200 steps.
+  Typing in one label is one step. New and Open start a new history.
+
+## Zoom
+- 100 to 400 % with − / +, Ctrl + mouse wheel (at the pointer), Ctrl++ / Ctrl+-, Ctrl+0. The view follows the selected label. Print sizes are not affected.
+- On narrow windows the top buttons show only their icons instead of being cut off.
+
 ## Template library (183 → 186 manufacturer models ✅, 7 → 8 measured 📏)
 - **Bittree CAP0271** TT monitor patchbay, 1x32 plus the MON jack, from its panel drawing.
 - **Bittree B24 ARTIST** intercom patchbay (Riedel Artist), 2x24 TT 2RU with 3 strips, from the values printed on its drawing.

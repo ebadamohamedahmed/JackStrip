@@ -712,3 +712,93 @@ if __name__ == '__main__':
     for fn in tests:
         fn(); print('PASS', fn.__name__)
     print(f'{len(tests)} tests passed')
+
+
+def _key(widget, seq):
+    from PySide6.QtTest import QTest
+    k = M.QKeySequence(seq)[0]; QTest.keyClick(widget, k.key(), k.keyboardModifiers()); APP.processEvents()
+
+
+def test_undo_redo():
+    """Every kind of edit can be undone and redone; typing in one label is one step; removed bays come back with their texts."""
+    w = _window(); w.show(); t = w.bays[0]; c = t.canvas; APP.processEvents()
+    assert not w.b_undo.isEnabled() and not w.b_redo.isEnabled()
+    c.sel['a1'].add(3); t.sync_toolbar(); old = c.A_l1_txt[3]
+    for s in ('C', 'CA', 'CAM'): t.edit_txt.setText(s)
+    assert len(w._hist) == 2 and c.A_l1_txt[3] == 'CAM'
+    t.app_b(); assert len(w._hist) == 2 or c.A_l1_bd[3] is not True                      # same value again = no step
+    c.sel['a1'].add(4); t.mrg(); assert c.A_l1_sp[3] == 2 and w._pos == 2
+    t.app_md(1); assert c.A_mod[3] == 1 and w._pos == 3
+    model, n = c.panel_model, c.ports_count; t.cmb_mod.setCurrentText('Bittree WECO 2x12 1RU (DS250-10)'); assert c.ports_count == 12 and w._pos == 4
+    _key(t.edit_txt, 'Ctrl+Z'); assert (c.panel_model, c.ports_count, t.cmb_mod.currentText()) == (model, n, model)     # also from inside the text field
+    w.undo(); assert c.A_mod[3] == 2 and c.A_l1_sp[3] == 2
+    w.undo(); assert c.A_l1_sp[3:5] == [1, 1] and c.A_l1_txt[3] == 'CAM'
+    w.undo(); assert c.A_l1_txt[3] == old and not w.b_undo.isEnabled(); w.undo()
+    for _ in range(9): w.redo()
+    assert c.ports_count == 12 and c.A_mod[3] == 1 and not w.b_redo.isEnabled()
+    w.sp_b.setValue(3); w.bays[2].canvas.sel['a1'].add(0); w.bays[2].sync_toolbar(); w.bays[2].edit_txt.setText('LAST BAY'); w.sp_b.setValue(1)
+    w.undo(); assert len(w.bays) == 3 == w.sp_b.value() and w.bays[2].canvas.A_l1_txt[0] == 'LAST BAY'
+    w.undo(); w.bays[0].canvas.sel['a1'].add(0); w.bays[0].sync_toolbar(); w.bays[0].edit_txt.setText('NEW BRANCH'); assert not w.b_redo.isEnabled()
+    c.sel['a1'].clear()
+    for i in range(260): c.A_l1_txt[0] = str(i); w.checkpoint()
+    assert len(w._hist) == w.UNDO_STEPS + 1
+    q = QMessageBox.question; QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Discard)
+    try: w.nw_p(); assert not w.b_undo.isEnabled() and len(w._hist) == 1
+    finally: QMessageBox.question = q
+    w.close()
+
+
+def test_zoom():
+    """Zoom changes only the view: labels are hit where they are drawn, positions in mm stay the same."""
+    from PySide6.QtTest import QTest
+    w = _window(); w.resize(1440, 900); w.show(); t = w.bays[0]; c = t.canvas; APP.processEvents()
+    t.cmb_mod.setCurrentText('Bittree 968 / PS96DB25i 2x48 TT 1RU (DS250-10)'); APP.processEvents()
+    v = t.view; assert c.width() == v.viewport().width() and not v.horizontalScrollBar().isVisible()
+    mm = [c.jack_mm(i) for i in range(48)]; seen = []
+    for z in (100, 200, 400):
+        v.set_zoom(z); APP.processEvents(); c.repaint()
+        assert c.width() == int(v.viewport().width() * z / 100) and [c.jack_mm(i) for i in range(48)] == mm
+        r = c.hit['b1'][47]; p = (r.center() * c.zoom).toPoint(); QTest.mouseClick(c, M.Qt.LeftButton, M.Qt.NoModifier, p); assert c.sel['b1'] == {47}
+        seen.append(r.width())
+    assert max(seen) - min(seen) < 0.5 and not t.b_z['in'].isEnabled() and t.b_z['fit'].text() == '400 %'
+    v.set_zoom(100); v.set_zoom(300); APP.processEvents(); x = c.hit['b1'][47].center().x() * 3 - v.horizontalScrollBar().value()
+    assert 0 < x < v.viewport().width()                                                  # zooming follows the selected label
+    t.cmb_mod.setCurrentText('Bittree Mini-WECo 3x32 2RU (DS430-10)'); APP.processEvents(); c.repaint(); assert c.hit['c2'][0].bottom() * 3 < c.height()
+    for width in (1100, 1368, 1440, 1900):                                               # the buttons of the top bar are never cut off
+        w.resize(width, 800); APP.processEvents(); assert all(b.width() >= b.minimumSizeHint().width() for b in w._bar), width
+    assert all(b.text() == s for b, s in w._bar.items())
+    _key(w, 'Ctrl+0'); assert c.zoom == 1.0 and c.width() == v.viewport().width()
+    w.close()
+
+
+def test_wiring_schedule(tmp_path):
+    """Wiring data: merged labels, direction, numbering, project file, Excel round trip and the formatted schedule."""
+    from openpyxl import load_workbook
+    w = _window(); w.sp_b.setValue(2); t = w.bays[0]; c = t.canvas
+    t.cmb_mod.setCurrentText('Bittree WECO 2x12 1RU (DS250-10)'); w.bays[1].cmb_mod.setCurrentText('CommScope M2400 / M4800 modular panel, 6-port label')
+    c.sel['a1'].update((0, 1)); t.mrg(); c.A_l1_txt[0] = 'CAM 1'; c.A_l2_txt[:3] = ['PGM', '=CLEAN', 'ISO']; c.A_mod[2] = 1; w.checkpoint()
+    d = M.WiringDialog(w); x = {n: i for i, n in enumerate(d.COLS)}; assert d.tb.rowCount() == 24
+    assert [d.tb.item(1, x[k]).text() for k in ('Jack', 'Group', 'Label', 'Direction', 'Paired jack')] == ['PB-01-A02', 'CAM 1', '=CLEAN', 'Source', 'PB-01-B02']
+    assert d.tb.item(2, x['Label']).text() == '' and d.tb.item(12, x['Direction']).text() == 'Destination'      # one-line label; row B
+    d.tb.item(1, x['Cable no.']).setText(' v002 '); d.pre.setText('V'); d.tb.clearSelection(); d.number()
+    assert [d.tb.item(i, x['Cable no.']).text() for i in range(4)] == ['V001', 'v002', 'V003', 'V004']
+    d.tb.item(5, x['Cable no.']).setText('V001'); assert 'used more than once' in d.info.text()
+    M.QApplication.clipboard().setText('HD-SDI\t\tCCU 1 OUT\r\nAES\t\tDESK\r\n'); d.tb.setCurrentCell(0, x['Signal']); _key(d.tb, 'Ctrl+V')
+    assert d.tb.item(0, x['Device / connector']).text() == 'CCU 1 OUT' and d.tb.item(1, x['Signal']).text() == 'AES'      # an empty cell in the clipboard clears the cable number, as in Excel
+    d.store(); w.checkpoint(); assert c.A_w_dev[:2] == ['CCU 1 OUT', 'DESK'] and c.A_w_sig[0] == 'HD-SDI'
+    pos = w._pos; w.undo(); assert c.A_w_dev[0] == ''; w.redo(); assert c.A_w_dev[0] == 'CCU 1 OUT' and w._pos == pos
+    rows = M.wiring_rows([b.canvas for b in w.bays]); assert len(rows) == 30 and rows[-1]['Direction'] == '' == rows[-1]['Paired jack']
+    M.write_wiring(tmp_path / 'w.xlsx', rows, 'A3'); ws = load_workbook(tmp_path / 'w.xlsx').active
+    hd = [k.value for k in ws[1]]; r2, r3, r14 = ({h: k.value for h, k in zip(hd, ws[n])} for n in (2, 3, 14))
+    assert (r2['From'], r2['To'], r2['Group']) == ('CCU 1 OUT', 'PB-01-A01', 'CAM 1') and r3['Label'] == '=CLEAN' and ws['F3'].data_type == 's'
+    assert r14['From'] == 'PB-01-B01' and ws.max_row == 31 and ws.freeze_panes == 'A2' and ws.auto_filter.ref == 'A1:M31' and ws.page_setup.paperSize in (8, '8')
+    q, i_, s_, o_ = QMessageBox.question, QMessageBox.information, QFileDialog.getSaveFileName, QFileDialog.getOpenFileName
+    QMessageBox.question = staticmethod(lambda *a, **k: QMessageBox.Discard); QMessageBox.information = staticmethod(lambda *a, **k: None)
+    try:
+        for name, save, load in (('p.jackstrip', w.sv_p, w.op_p), ('e.xlsx', w.exp_x, w.imp_x)):
+            f = str(tmp_path / name); QFileDialog.getSaveFileName = staticmethod(lambda *a, **k: (f, '')); QFileDialog.getOpenFileName = staticmethod(lambda *a, **k: (f, ''))
+            save(); w.reset_bays(1); w.checkpoint(); assert w.bays[0].canvas.A_w_dev[0] == ''; load(); k = w.bays[0].canvas
+            assert k.A_w_dev[:2] == ['CCU 1 OUT', 'DESK'] and k.A_w_cab[1:3] == ['', 'V003'] and k.A_w_cab[95] == ''
+        w.undo(); assert w.bays[0].canvas.A_w_dev[0] == ''                                # an import can be undone
+    finally: QMessageBox.question, QMessageBox.information, QFileDialog.getSaveFileName, QFileDialog.getOpenFileName = q, i_, s_, o_
+    w.close()
