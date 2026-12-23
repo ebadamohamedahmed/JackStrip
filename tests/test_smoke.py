@@ -495,7 +495,7 @@ def test_three_strip_panels():
 def test_mosses_mitchell_templates():
     """19 layouts; first-jack distances as printed on Canford's DWG templates, strip ends symmetric."""
     mm = {n: t for n, t in M.VERIFIED_TEMPLATES.items() if n.startswith('Mosses & Mitchell')}
-    assert len(mm) == 19 and len(M.VERIFIED_TEMPLATES) == 160 and len(M.PUBLIC_NAMES) == 165
+    assert len(mm) == 19 and len(M.VERIFIED_TEMPLATES) == 162 and len(M.PUBLIC_NAMES) == 169
     first = {'2x20': (19.05, 20.55), '2x24': (19.01, 20.51), '2x26': (19.0, 20.5), '2x32': (16.0, 17.5), '40-way': (8.37, 12.37),
              '48-way mono': (7.73, 11.73), '2x48 mono': (10.55, 14.55), '2x48 stereo': (7.58, 11.58)}
     first.update({'20-way, 8': (17.85,), '24-way, 8': (17.81,), '26-way, 8': (17.8,)})
@@ -566,6 +566,22 @@ def test_v916_avp_catalogue_and_argosy():
     assert abs(s[1] - s[0] - 7.925) < 0.002 and abs(s[2] - s[0] - 17.323) < 0.002
     f = lambda q: M.find_panels(q, dict(M.DEFAULT_TEMPLATES))[0][0]
     assert f('JR-48N') == 'AVP Datapatch RS422 2x24 2RU (JR-48)' and '(100540)' in f('100540') and 'AM/AU-B248S1)' in f('AU-B248S1')
+    w.close()
+
+
+def test_v916_commscope_and_switchcraft():
+    w = _window(); tab = w.bays[0]; c = tab.canvas
+    for n, conf, ports, first, pitch in (('CommScope M2400 / M4800 modular panel, 6-port label', 'manufacturer', 6, 8.97, 18.98),
+                                         ('CommScope SYSTIMAX 360 MFTP / HFTP shielded panel, 6-port label', 'manufacturer', 6, 7.5, 17.27),
+                                         ('Switchcraft TT EZ NORM 2x48 1.5RU (strip kit DS368 / DS372)', 'measured', 48, 6.22, 8.636),
+                                         ('Switchcraft TT EZ NORM 2x48 2RU (strip kit DS371 / DS373)', 'measured', 48, 6.22, 8.636)):
+        tab.cmb_mod.setCurrentText(n); APP.processEvents()
+        assert c.panel_model == n and c.confidence == conf and c.ports_count == ports, n
+        x = [c.jack_mm(i) for i in range(ports)]
+        assert abs(x[0] - first) < 0.01 and abs(x[2] - x[1] - pitch) < 0.01 and abs(x[0] - (c.strip_mm() - x[-1])) < 0.05, (n, x[:3])
+        e = [c.label_edges(i) for i in range(ports)]
+        assert e[0][0] >= 0 and e[-1][1] <= c.strip_mm() + 0.001 and all(a[1] <= b[0] + 0.006 for a, b in zip(e, e[1:])), n
+    assert abs(x[24] - x[23] - (0.34 + 0.29) * 25.4) < 0.01
     w.close()
 
 

@@ -1084,6 +1084,26 @@ VERIFIED_TEMPLATES.update({
                   'pitch 13.198 mm, 14.4 mm from the strip end to the first jack. label_width=pitch is derived.',
         'verified': True},
 })
+# ✅ CommScope SYSTIMAX modular RJ45 panels (added V9.16, 23-12-2026): one paper label per 6 ports, four labels per 24 ports.
+# Source: Word label templates on commscope.com/resources/labeling-templates. Label size is printed on the sheet; cell widths in twips.
+#   The distance between two labels on the panel is not published, so the template is ONE label: use one bay per label.
+def _commscope(cells_tw, w_in, sheet, models):
+    x, c = [], 0
+    for t in cells_tw: x.append(round((c + t / 2) / 1440 * 25.4, 3)); c += t
+    s, lw = round(w_in * 25.4, 3), round(2 * x[0], 3)
+    return {'ports': len(x), 'rows': 1, 'category': _ND, 'label_width': lw, 'label_height': 6.35, 'spacing': round(cells_tw[1] / 1440 * 25.4, 4),
+            'total_length': s, 'center_gap': 0.0, 'side_margin': 0.0, 'right_margin': round(s - x[-1] - lw / 2, 3), 'jack_x': x,
+            'source': (f'CommScope label template "{sheet}" (commscope.com/resources/labeling-templates): label {w_in:g} x 0.25 in printed on '
+                       f'the sheet, cells {"/".join(map(str, cells_tw))} twips. One label = 6 ports; use one bay per label. Fits {models}. '
+                       f'label_width=end cell width is derived.'),
+            'verified': True}
+
+VERIFIED_TEMPLATES.update({
+    'CommScope M2400 / M4800 modular panel, 6-port label':
+        _commscope((1017, 1076, 1076, 1076, 1076, 1017), 4.4, 'M2400 and M4800 Modular Panel Label Template', 'M2400, M4800'),
+    'CommScope SYSTIMAX 360 MFTP / HFTP shielded panel, 6-port label':
+        _commscope((850, 979, 979, 979, 979, 850), 3.9, 'MFTP and HFTP Shielded Panel Label Template', 'MFTP, HFTP'),
+})
 # 📏 MEASURED ON MANUFACTURER DRAWINGS (added V9.12, 23-12-2026) — some values are not printed as numbers, so NOT "manufacturer".
 # Neutrik NYS-SPP-L1: neutrik.com DXF nys-spp-l1-2.dxf (front view, scale 0.616 from the printed 483 mm width): jack circles
 #   11.088 units apart = 18.000 mm; label recess between the vertical lines 99.2001 and 364.3567 = 430.45 mm, 6.06 mm high;
@@ -1106,6 +1126,23 @@ DEFAULT_TEMPLATES.update({
                   'The recess is not named in the drawing. Print a test strip first.'},
     'Switchcraft StudioPatch 9625 2x24 - left half (J01-J24)':  dict(_SW9625, side_margin=_SW_REST, right_margin=0.0),
     'Switchcraft StudioPatch 9625 2x24 - right half (J25-J48)': dict(_SW9625, side_margin=0.0, right_margin=_SW_REST),
+})
+# Switchcraft TT EZ NORM (added V9.16, 23-12-2026): drawings DS368 / DS371 / DS372 / DS373 rev A print the marking strip 16.76 in long,
+#   0.63 or 1.05 in high, 22 cells of 0.68 in and 0.29 in at the centre. One cell = 2 TT jacks (0.34 in, as on the 9625 strip template);
+#   the jack positions inside a cell are derived, so this is "measured". DS371 is titled "TT EZ NORM 2RU"; DS368 has the 1.5RU end strips.
+def _sw_eznorm(height_mm, kits, ru):
+    half = [16.76 / 2 - 0.145 - 0.34 * (23 - i) - 0.17 for i in range(24)]
+    x = [round(v * 25.4, 3) for v in half] + [round((16.76 - v) * 25.4, 3) for v in reversed(half)]
+    s = round(16.76 * 25.4, 3)
+    return {'ports': 48, 'rows': 2, 'category': 'Audio', 'label_width': 8.63, 'label_height': height_mm, 'spacing': 8.636, 'total_length': s,
+            'center_gap': 0.0, 'side_margin': round(x[0] - 4.315, 3), 'right_margin': round(s - x[-1] - 4.315, 3), 'jack_x': x,
+            'confidence': 'measured',
+            'source': f'Switchcraft drawings {kits} rev A: marking strip 16.76 in (425.7 mm) x {height_mm:g} mm, 0.68 in cells, 0.29 in at the '
+                      f'centre. One cell covers 2 jacks; jacks 0.34 in apart are derived. {ru} from the drawing title / end-strip height. '
+                      f'Print a test strip first.'}
+DEFAULT_TEMPLATES.update({
+    'Switchcraft TT EZ NORM 2x48 1.5RU (strip kit DS368 / DS372)': _sw_eznorm(15.9, 'DS368 / DS372', '1.5RU'),
+    'Switchcraft TT EZ NORM 2x48 2RU (strip kit DS371 / DS373)':   _sw_eznorm(26.5, 'DS371 / DS373', '2RU'),
 })
 # 📏 Original factory templates: the author states these are real-world dimensions, not estimates.
 _ORIGINAL_SRC = 'Original JackStrip factory template — real-world dimensions per author (not manufacturer-published).'

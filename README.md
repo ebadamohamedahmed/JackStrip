@@ -47,7 +47,7 @@ If the two values are the same, choose **More info → Run anyway**. If they dif
   calibration line is printed on every page; long panels are split into left/right halves that each fit
   their own cut line.
 - **Templates** — factory templates (TT/Bantam, BNC, Mini-WECO, 12G) plus your own custom panels;
-  **160 models with manufacturer dimensions** — Canare patchbays and jack panels, Canford MUSA, BNC, XLR, RJ45, fibre and tailboard panels, Mosses & Mitchell B-gauge / bantam, Bittree TT / Mini-WECo / keystone, Neutrik / Rean, AVP, Argosy (see below), plus Neutrik NYS-SPP-L1 and Switchcraft StudioPatch 9625 measured on the makers' drawings.
+  **162 models with manufacturer dimensions** — Canare patchbays and jack panels, Canford MUSA, BNC, XLR, RJ45, fibre and tailboard panels, Mosses & Mitchell B-gauge / bantam, Bittree TT / Mini-WECo / keystone, Neutrik / Rean, AVP, Argosy, CommScope (see below), plus Neutrik NYS-SPP-L1, Switchcraft StudioPatch 9625 and TT EZ NORM measured on the makers' drawings.
 - **Template library kept next to the program** — your custom templates are found however the app is started
   (double-clicked project, shortcut, other folder); the previous library is kept as `.bak` on every save.
 - **Editing** — per-label text, font, size (auto-fit or points), bold/italic, top colour bar, one- or
@@ -312,6 +312,15 @@ F-type panel 100540; measure the strip of an older Argosy panel before printing.
 | Argosy BNC / F termination panel 1x24, 434 mm strip (100540) | 24 | 1 | 18 | 10.00 | 434 × 8 |
 | Argosy B-gauge audio jackfield 2x32 1U (103944) | 32 | 2 | 13.198 | 14.43 | 438 × 6 |
 
+### CommScope
+Label size printed on CommScope's own Word label templates (commscope.com/resources/labeling-templates), cell widths from the same files.
+One label covers 6 ports. The distance between two labels is not published, so use one bay per label.
+
+| Model in JackStrip | Per label | Cells (mm) | Label (mm) |
+|---|---|---|---|
+| CommScope M2400 / M4800 modular panel, 6-port label | 6 | 18.98, end cells 17.94 | 111.76 × 6.35 |
+| CommScope SYSTIMAX 360 MFTP / HFTP shielded panel, 6-port label | 6 | 17.27, end cells 14.99 | 99.06 × 6.35 |
+
 ## Measured on manufacturer drawings (📏)
 The maker's drawing was used, but some values are not printed as numbers, so these are marked 📏 Measured, not ✅.
 Print one test strip and compare it with the panel first.
@@ -321,6 +330,8 @@ Print one test strip and compare it with the panel first.
 | Neutrik NYS-SPP-L1 2x24 | 24 | 2 | 18.0 | 430.45 × 6.0 | 10.24 / 6.21 | Neutrik DXF `nys-spp-l1-2` |
 | Switchcraft StudioPatch 9625 – left half | 24 | 2 | 8.634 | 209.6 × 6.1 | 6.7 / 4.3 | drawing `9625_CD` + Switchcraft strip template |
 | Switchcraft StudioPatch 9625 – right half | 24 | 2 | 8.634 | 209.6 × 6.1 | 4.3 / 6.7 | drawing `9625_CD` + Switchcraft strip template |
+| Switchcraft TT EZ NORM 2x48 1.5RU | 48 | 2 | 8.636, middle 16.0 | 425.7 × 15.9 | 6.2 / 6.2 | drawings `DS368`, `DS372` |
+| Switchcraft TT EZ NORM 2x48 2RU | 48 | 2 | 8.636, middle 16.0 | 425.7 × 26.5 | 6.2 / 6.2 | drawings `DS371`, `DS373` |
 
 The 9625 has separate strips for each half, so use one bay for J01–J24 and one for J25–J48.
 
@@ -343,7 +354,7 @@ build_exe.bat
 Produces `dist\JackStrip_V9.16.exe` (PyInstaller, single file, icon and splash from `assets/`).
 If the bootloader splash can't be built on your Python, the script rebuilds without it automatically.
 
-**Two editions, one source.** `build_exe.bat` builds the public edition: named panels only (165 models). To build a private edition
+**Two editions, one source.** `build_exe.bat` builds the public edition: named panels only (169 models). To build a private edition
 with your own panels built in, put them in a JSON file (same fields as in `main.py`) outside the repository and run
 `build_local.bat "C:\path\local_templates.json"`; the result is `dist\JackStrip_V9.16_LOCAL.exe`. Do not publish that EXE.
 
@@ -397,7 +408,7 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 - **معايرة الطابعة:** صفحة مسطرة 200×150 مم، تقيسها وتُدخل القياس، فتُصحَّح كل طباعة لاحقة على نفس الطابعة.
 - **درجة الثقة لكل قالب:** ✅ بيانات المصنّع · 📏 مقاس (مع المصدر) · ⚠️ تقديري · ✏️ معدّل، مع تحذير قبل طباعة أبعاد غير مؤكدة.
 - **طباعة دقيقة:** الخانات تتبع خطوة الجاكات الفعلية والفجوة الوسطى والهوامش، مع خط معايرة 10 سم في كل صفحة.
-- **قوالب موثّقة:** 160 موديلاً بأبعاد من الشركة المصنّعة أو من قوالب Canford الرسمية (Canare ولوحات Canford من نوع MUSA وBNC وXLR وRJ45 وFibre وTailboard و Mosses & Mitchell و Bittree و Neutrik / Rean و AVP و Argosy)، إضافة إلى قوالبك الخاصة.
+- **قوالب موثّقة:** 162 موديلاً بأبعاد من الشركة المصنّعة أو من قوالب Canford الرسمية (Canare ولوحات Canford من نوع MUSA وBNC وXLR وRJ45 وFibre وTailboard و Mosses & Mitchell و Bittree و Neutrik / Rean و AVP و Argosy و CommScope)، إضافة إلى قوالبك الخاصة.
 - **البحث برقم المنتج:** زر **🔎 Find panel** (Ctrl+F). اكتب `48-4741` أو `AV-C224E1` أو كلمات مثل `bantam 2x48`. يصل 943 رقم منتج من Canford و Mosses & Mitchell و AVP و Argosy إلى القالب المناسب، ويضبط رقم Canford عدد صفوف المنتج أيضًا.
 - **مكتبة القوالب بجانب البرنامج:** تظهر قوالبك مهما كانت طريقة فتح البرنامج، مع نسخة احتياطية `.bak` عند كل حفظ.
 - **تحرير سهل:** نص وخط ولون ودمج وتقسيم لكل ملصق، حتى 20 لوحة في المشروع الواحد.
@@ -407,7 +418,7 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 **للتشغيل من الكود:** `pip install -r requirements.txt` ثم `python main.py`
 **لبناء ملف EXE:** شغّل `build_exe.bat`، وسيظهر الملف في مجلد `dist`.
 
-**نسختان من كود واحد:** ينتج `build_exe.bat` النسخة العامة، وفيها لوحات معروفة الشركة والموديل فقط (165 موديلاً). ولنسخة خاصة بقوالبك شغّل `build_local.bat "مسار ملف local_templates.json"`، فينتج `JackStrip_V9.16_LOCAL.exe`. لا تنشر هذه النسخة.
+**نسختان من كود واحد:** ينتج `build_exe.bat` النسخة العامة، وفيها لوحات معروفة الشركة والموديل فقط (169 موديلاً). ولنسخة خاصة بقوالبك شغّل `build_local.bat "مسار ملف local_templates.json"`، فينتج `JackStrip_V9.16_LOCAL.exe`. لا تنشر هذه النسخة.
 **الترخيص:** MIT — مجاني للاستخدام والتعديل والتوزيع (حتى تجارياً) بشرط إبقاء نص الترخيص واسم صاحب الحقوق. انظر `LICENSE` و `THIRD_PARTY_NOTICES.md`.
 **عند الطباعة:** اختر Actual size / 100% وليس Fit to page، ثم قِس خط المعايرة.
 **حجم الورق:** اختر A4 أو A3 بجانب زر الطباعة (بالعرض دائماً، ويُحفظ الاختيار). على **A3** تُطبع شرائط 19 إنش الكاملة (420–444 مم) **قطعة واحدة مائلة** (حوالي 22–31°) بطولها الحقيقي، لوحة واحدة في الصفحة — قُصّ على الخط المتقطع. على **A4** تُطبع الشرائط الأعرض من ~280 مم على نصفين (يسار / يمين).
