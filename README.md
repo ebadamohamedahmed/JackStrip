@@ -3,7 +3,7 @@
 </p>
 
 <p align="center"><b>Design and print patchbay designation strips that line up with the jacks — at true size.</b><br>
-PRO · V9.17 · Ebada Broadcast Edition · Windows</p>
+PRO · V9.18 · Ebada Broadcast Edition · Windows</p>
 
 <p align="center">
   <a href="https://github.com/ebadamohamedahmed/JackStrip/releases/latest"><b>⬇ Download for Windows</b></a> ·
@@ -33,7 +33,7 @@ Built for broadcast work: OB vans, MCRs and studio jackfields.
 **Windows may show "Windows protected your PC".** The EXE is not code-signed, so SmartScreen does not know its publisher.
 Download it only from the releases page above and compare its SHA-256 with the `.sha256` file next to it:
 ```powershell
-Get-FileHash .\JackStrip_V9.17.exe
+Get-FileHash .\JackStrip_V9.18.exe
 ```
 If the two values are the same, choose **More info → Run anyway**. If they differ, delete the file. You can also
 [run it from source](#run-from-source).
@@ -58,6 +58,9 @@ If the two values are the same, choose **More info → Run anyway**. If they dif
   of Bittree, Hubbell, Canford, Mosses & Mitchell, AVP and Argosy lead to the right template, and a Canford code also sets the number of rows of that product.
 - **Wiring schedule** — **📋 Wiring** (Ctrl+W): signal, cable number, device and notes for every jack, automatic cable numbers, copy / paste with
   Excel, and a formatted Excel schedule with From / To columns. Saved in the project, never printed on the strips.
+- **Search by type** — the first word can be a letter: **V** video, **A** audio, **N** network / data, **F** fibre, **I** intercom, **P** power (your own panels).
+  `V 2x32`, `A bantam`, `N rj45`, or use the buttons in **🔎 Find panel**. The model list shows the letter next to every panel.
+- **English and Arabic interface, dark and light theme** — **🌐** in the top bar. Prints and files do not depend on it.
 - **Fast label entry** — Enter for the next label, Shift + click for a range, **🔢 Fill** (Ctrl+L) for series such as `CAM ##` or a list of names,
   and paste straight from Excel.
 - **Safe projects** — recent projects, one-click save, and recovery of unsaved work after a crash or power cut.
@@ -72,6 +75,8 @@ If the two values are the same, choose **More info → Run anyway**. If they dif
 | ![Splash](docs/screenshots/splash.png) | ![Print preview](docs/screenshots/print_preview.png) | ![Calibration](docs/screenshots/calibration.png) |
 
 ![Wiring schedule](docs/screenshots/wiring.png)
+
+![Find panel by type](docs/screenshots/find_panel.png)
 
 ## Manufacturer-verified templates
 Only dimensions from the manufacturer's own documents, templates or software are used. Hover a model in the app to see its exact source.
@@ -395,12 +400,12 @@ or double-click `run_from_source.bat`.
 build_exe.bat
 ```
 
-Produces `dist\JackStrip_V9.17.exe` (PyInstaller, single file, icon and splash from `assets/`).
+Produces `dist\JackStrip_V9.18.exe` (PyInstaller, single file, icon and splash from `assets/`).
 If the bootloader splash can't be built on your Python, the script rebuilds without it automatically.
 
 **Two editions, one source.** `build_exe.bat` builds the public edition: named panels only (194 models). To build a private edition
 with your own panels built in, put them in a JSON file (same fields as in `main.py`) outside the repository and run
-`build_local.bat "C:\path\local_templates.json"`; the result is `dist\JackStrip_V9.17_LOCAL.exe`. Do not publish that EXE.
+`build_local.bat "C:\path\local_templates.json"`; the result is `dist\JackStrip_V9.18_LOCAL.exe`. Do not publish that EXE.
 
 ## Tests
 ```bat
@@ -421,6 +426,7 @@ Headless checks for span repair, merge rules, project/Excel loading and printed 
 ## Project layout
 ```
 main.py               application
+translations.py       interface texts (Arabic; add languages here)
 JackStrip.spec        PyInstaller recipe        build_exe.bat / build_local.bat / run_from_source.bat
 assets/               icon.ico, splash.png      branding/  logo, wordmarks, brand sheet, BRAND.md
 docs/screenshots/     README images             tests/     smoke tests
@@ -454,6 +460,8 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 - **طباعة دقيقة:** الخانات تتبع خطوة الجاكات الفعلية والفجوة الوسطى والهوامش، مع خط معايرة 10 سم في كل صفحة.
 - **قوالب موثّقة:** 186 موديلاً بأبعاد من الشركة المصنّعة أو من قوالب Canford الرسمية (Canare ولوحات Canford من نوع MUSA وBNC وXLR وRJ45 وFibre وTailboard و Mosses & Mitchell و Bittree و Neutrik / Rean و AVP و Argosy و CommScope و Hubbell)، إضافة إلى قوالبك الخاصة.
 - **جدول التوصيل:** زر **📋 Wiring** (Ctrl+W). نوع الإشارة ورقم الكابل والجهاز والملاحظات لكل جاك، مع ترقيم تلقائي للكابلات وتصدير جدول Excel منسّق. يُحفظ في المشروع ولا يُطبع على الشرائط.
+- **البحث بالنوع:** ابدأ بحرف: **V** فيديو، **A** صوت، **N** شبكة وبيانات، **F** ألياف ضوئية، **I** إنتركم، **P** طاقة (للوحاتك الخاصة). مثل `V 2x32` أو `A bantam` أو `N rj45`، أو استخدم الأزرار في **🔎 Find panel**. ويظهر الحرف بجانب كل لوحة في قائمة الموديلات.
+- **واجهة عربية وإنجليزية، ومظهر فاتح وغامق**: زر **🌐** في الشريط العلوي. لا يتأثر شكل الطباعة ولا الملفات.
 - **كتابة سريعة للملصقات:** ‏Enter للملصق التالي، و Shift مع النقر لتحديد مجموعة، وزر **🔢 Fill** ‏(Ctrl+L) للترقيم مثل `CAM ##` أو من قائمة أسماء، واللصق مباشرة من Excel.
 - **حماية المشاريع:** حفظ بضغطة واحدة، وقائمة بآخر المشاريع، واستعادة العمل غير المحفوظ بعد التعطل أو انقطاع الكهرباء.
 - **التراجع والإعادة:** ‏Ctrl+Z و Ctrl+Y لكل التعديلات، حتى 200 خطوة.
@@ -467,7 +475,7 @@ licences (PySide6 / Qt: LGPL-3.0) — see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY
 **للتشغيل من الكود:** `pip install -r requirements.txt` ثم `python main.py`
 **لبناء ملف EXE:** شغّل `build_exe.bat`، وسيظهر الملف في مجلد `dist`.
 
-**نسختان من كود واحد:** ينتج `build_exe.bat` النسخة العامة، وفيها لوحات معروفة الشركة والموديل فقط (194 موديلاً). ولنسخة خاصة بقوالبك شغّل `build_local.bat "مسار ملف local_templates.json"`، فينتج `JackStrip_V9.17_LOCAL.exe`. لا تنشر هذه النسخة.
+**نسختان من كود واحد:** ينتج `build_exe.bat` النسخة العامة، وفيها لوحات معروفة الشركة والموديل فقط (194 موديلاً). ولنسخة خاصة بقوالبك شغّل `build_local.bat "مسار ملف local_templates.json"`، فينتج `JackStrip_V9.18_LOCAL.exe`. لا تنشر هذه النسخة.
 **الترخيص:** MIT — مجاني للاستخدام والتعديل والتوزيع (حتى تجارياً) بشرط إبقاء نص الترخيص واسم صاحب الحقوق. انظر `LICENSE` و `THIRD_PARTY_NOTICES.md`.
 **عند الطباعة:** اختر Actual size / 100% وليس Fit to page، ثم قِس خط المعايرة.
 **حجم الورق:** اختر A4 أو A3 بجانب زر الطباعة (بالعرض دائماً، ويُحفظ الاختيار). على **A3** تُطبع شرائط 19 إنش الكاملة (420–444 مم) **قطعة واحدة مائلة** (حوالي 22–31°) بطولها الحقيقي، لوحة واحدة في الصفحة — قُصّ على الخط المتقطع. على **A4** تُطبع الشرائط الأعرض من ~280 مم على نصفين (يسار / يمين).

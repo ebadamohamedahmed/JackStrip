@@ -850,3 +850,90 @@ def test_fast_label_entry():
     assert clip.text().split('\t')[:4] == ['CAM 01', 'CAM 01', 'CAM 02', 'CAM 02']; t.select('b1', 0); _key(t.edit_txt, 'Ctrl+V'); assert c.B_l1_txt[:4] == ['CAM 01', 'CAM 01', 'CAM 02', 'CAM 02']
     t.select('a1', 0); t.edit_txt.setText('PLAIN'); t.edit_txt.selectAll(); _key(t.edit_txt, 'Ctrl+C'); assert clip.text() == 'PLAIN'                     # normal copy still works
     w.close()
+
+
+def _ui(w, key, value):
+    n = w.set_ui(key, value); APP.processEvents(); return n
+
+
+def test_translations_complete():
+    """Every interface text has an Arabic translation with the same placeholders and line breaks."""
+    import ast, re
+    keys = set()
+    def texts(n):
+        if isinstance(n, ast.Constant) and isinstance(n.value, str): keys.add(n.value)
+        elif isinstance(n, ast.IfExp): texts(n.body); texts(n.orelse)
+    for n in ast.walk(ast.parse((Path(M.__file__)).read_text(encoding='utf-8'))):
+        if isinstance(n, ast.Call) and getattr(n.func, 'id', '') == 'T' and n.args: texts(n.args[0])
+    keys |= {v[1] for v in M.CONF_LEVELS.values()} | set(M.THEMES.values()) | set(M.WiringDialog.COLS) | {t.get('category', 'Audio') for t in M.DEFAULT_TEMPLATES.values()} | {M.MARGIN_TIP}
+    ar = M.TRANSLATIONS['ar']; slots = lambda s: sorted(re.findall(r'\{\d[^}]*\}', s))
+    assert not keys - set(ar), keys - set(ar)
+    assert not [k for k in ar if slots(k) != slots(ar[k]) or k.count('\n') != ar[k].count('\n')]
+
+
+def test_language_and_theme(tmp_path):
+    """Switching keeps the project, its undo history and the file; print and Excel output are the same in every language and theme."""
+    w = _window(); t = w.bays[0]; t.cmb_mod.setCurrentText('Bittree WECO 2x12 1RU (DS250-10)'); w.sp_b.setValue(2); t.select('a1', 0); t.edit_txt.setText('كاميرا 1'); w.path = 'x.jackstrip'
+    def output(win):
+        pr = QPrinter(QPrinter.HighResolution); pr.setOutputFormat(QPrinter.PdfFormat); f = tmp_path / f'{M.LANG}_{M.THEME}.pdf'; pr.setOutputFileName(str(f)); pr.setResolution(150)
+        pr.setPageSize(QPageSize(QPageSize.A4)); pr.setPageOrientation(QPageLayout.Landscape); win.r_pr(pr)
+        import re, zlib
+        raw = f.read_bytes(); pages = []                                                          # drawing commands only: the file also holds its date and an id
+        for x in re.finditer(rb'stream\r?\n(.*?)endstream', raw, re.S):
+            try: z = zlib.decompressobj().decompress(x[1])
+            except zlib.error: continue
+            if b' re\n' in z or b' Tm' in z or b' cm\n' in z: pages.append(z)
+        assert pages and sum(map(len, pages)) > 5000
+        return pages
+    base = output(w); rows = M.wiring_rows([b.canvas for b in w.bays]); steps = len(w._hist)
+    try:
+        for key, val in (('ui/language', 'ar'), ('ui/theme', 'light'), ('ui/language', 'en'), ('ui/theme', 'dark')):
+            w = _ui(w, key, val); c = w.bays[0].canvas
+            assert c.A_l1_txt[0] == 'كاميرا 1' and c.ports_count == 12 and len(w.bays) == 2 and len(w._hist) == steps and w.path == 'x.jackstrip' and w.is_dirty()
+            assert output(w) == base and M.wiring_rows([b.canvas for b in w.bays]) == rows, val
+            c.repaint(); assert c.hit['a1'][0].x() < c.hit['a1'][11].x() and c.layoutDirection() == Qt.LeftToRight                # J01 stays on the left
+            if val == 'ar':
+                assert APP.layoutDirection() == Qt.RightToLeft and 'حفظ' in ''.join(w._bar.values()) and 'بيانات المصنّع' in w.bays[0].status_text()
+                w.resize(1240, 760); APP.processEvents(); assert all(b.width() >= b.minimumSizeHint().width() for b in w._bar)
+                for d in (M.WiringDialog(w), M.FillDialog(w.bays[0].targets(), w), M.AddTemplateDialog(w, w.library), M.FindPanelDialog(w.library, w), M.CalibrationDialog(w)): d.show(); APP.processEvents(); d.close()
+        assert w.set_ui('ui/theme', 'dark') is None and APP.layoutDirection() == Qt.LeftToRight
+        w.undo(); assert w.bays[0].canvas.A_l1_txt[0] == 'VTR-01'
+    finally:
+        for k in ('ui/language', 'ui/theme'): M._settings().remove(k)
+        M.apply_theme(APP)
+    w.close()
+
+
+def test_first_window_and_long_texts():
+    """The window fits a full-HD screen at 125 %, long texts show their beginning, Ctrl+A marks the text for typing over it."""
+    w = _window(); room = APP.primaryScreen().availableGeometry()
+    assert w.minimumHeight() <= max(1, room.height() - 40) and M.JackStripApp().height() <= room.height() - 40
+    t = w.bays[0]; assert t.f_cb.lineEdit().cursorPosition() == 0
+    t.select('a1', 0); t.edit_txt.deselect(); t.select_row(); assert t.edit_txt.selectedText() == t.edit_txt.text() != ''
+    w.close()
+
+
+def test_v918_type_letters(tmp_path):
+    """V / A / N / F / I / P: letter search, buttons, right category for every factory panel, old wrong category repaired on open."""
+    import json
+    lib = dict(M.DEFAULT_TEMPLATES); f = lambda q, **k: [n for n, _, _ in M.find_panels(q, lib, 999, **k)]
+    assert {t['category'] for t in lib.values()} == {'Video', 'Audio', 'Network / Data', 'Fibre', 'Intercom'}
+    assert {k: len(f(k)) for k in M.PANEL_TYPES} == {'V': 100, 'A': 74, 'N': 16, 'F': 7, 'I': 1, 'P': 0}
+    assert all(M.panel_types(n, t) for n, t in lib.items())
+    assert f('v 2x32') and all('2x32' in n and lib[n]['category'] == 'Video' for n in f('v 2x32')) and f('V 2x32') == f('2x32', kind='V')
+    assert f('N rj45') and not f('A rj45') and f('V 48-4741')[0].endswith('(48-4741)') and not f('A 48-4741')
+    assert f('F connector')[0] == 'Bittree F connector bulkhead 1x12 1RU (DS580-10)'      # a connector name, not only fibre
+    assert set(f('a universal')) & set(f('v universal')) and f('AV-C224E1')[0].startswith('AVP WECO')
+    w = _window(); t = w.bays[0]; d = M.FindPanelDialog(w.library, t)
+    assert 'P' not in d.kinds and len(d.found) == len(w.library) and d.kinds[''].isChecked()
+    d.kinds['N'].click(); assert len(d.found) == 16 and d.kinds['N'].isChecked() and not d.kinds[''].isChecked()
+    d.edit.setText('V 2x32'); assert d.kinds['V'].isChecked() and not d.kinds['N'].isChecked()
+    d.kinds['A'].click(); assert d.edit.text() == '2x32' and d.kinds['A'].isChecked() and d.found
+    d.edit.setText('P'); assert not d.found and 'power' in d.info.text()
+    a = M.AddTemplateDialog(w); assert a.cat_combo.currentData() == 'Audio' and a.cat_combo.findData('Power') >= 0
+    n = 'AVP Universal bulkhead 1x12 1RU (WK-U112E1)'; t.use_panel(n); p = tmp_path / 'old.jackstrip'
+    w.path = str(p); w.sv_p(); j = json.loads(p.read_text(encoding='utf-8')); assert j['bays'][0]['cat'] == 'Video'
+    j['bays'][0]['cat'] = 'Canford BNC / DIN 1.0/2.3 / Micro BNC'; p.write_text(json.dumps(j), encoding='utf-8')
+    w.op_p(str(p)); c = w.bays[0].canvas; assert c.category == 'Video' and c.confidence == 'manufacturer' and c.panel_model == n
+    assert M.panel_category('Custom', 'My own box') == 'Custom'
+    w.close()

@@ -8,18 +8,64 @@ import re
 import time
 import datetime
 from PySide6.QtWidgets import *
-from PySide6.QtCore import Qt, QRectF, QPointF, QLocale, Signal, QTimer, QObject, QEvent, QSettings, QLockFile
+from PySide6.QtCore import QSize, Qt, QRectF, QPointF, QLocale, Signal, QTimer, QObject, QEvent, QSettings, QLockFile, QTranslator, QLibraryInfo, qVersion
 from PySide6.QtGui import (QGuiApplication, QPainter, QColor, QFont, QFontMetrics, QFontMetricsF, QPen, QBrush,
                          QPageSize, QPageLayout, QCloseEvent, QIcon, QPixmap, QPalette,
                          QLinearGradient, QRadialGradient, QFontDatabase, QShortcut, QKeySequence)
 from PySide6.QtPrintSupport import QPrinter, QPrintPreviewDialog, QPrintDialog, QPrinterInfo
+from translations import TRANSLATIONS
 
 ENCRYPTED_DB_FILE = 'patch_templates_library.enc'
 DB_KEY = bytes.fromhex('70eb2084643cb1c291d35021ba5e3d6e5e484b740d6c1982f606c34743c1a038')   # template-library key (fixed: existing libraries must keep opening)
 
 APP_NAME = 'JackStrip PRO'
-APP_VERSION = 'V9.17'
+APP_VERSION = 'V9.18'
 UI_FONT = 'Segoe UI'      # resolved to the best installed UI font in apply_theme()
+
+# 🌐 Interface language and theme (🌐 button). Only the program window changes: labels, project files, Excel files and printed pages stay the same.
+LANGUAGES = {'en': 'English', 'ar': 'العربية'}
+THEMES = {'dark': 'Dark', 'light': 'Light', 'system': 'As in Windows'}
+LANG, THEME = 'en', 'dark'
+
+def T(text, *args):
+    """Interface text in the chosen language; {0}, {1} … are filled with args. A text without a translation stays English."""
+    if LANG != 'en': text = TRANSLATIONS.get(LANG, {}).get(text, text)
+    if args:
+        if LANG == 'ar': args = [f'\u2068{a}\u2069' if isinstance(a, str) and a and '<' not in a else a for a in args]     # names keep their own direction
+        text = text.format(*args)
+    if THEME == 'light' and 'color:#' in text: text = re.sub(r'(?<=color:)#[0-9A-Fa-f]{6}', lambda m: C(m[0]), text)
+    return text
+
+# dark colour → colour of the light theme
+LIGHT = {'#12151B': '#F1F4F8', '#E3E8F0': '#1B2433', '#1F2633': '#FFFFFF', '#334155': '#C3CBD8', '#1A2130': '#FFFFFF', '#141922': '#F6F8FB', '#252D3B': '#DAE0E9',
+         '#FFFFFE': '#0F172A', '#7C8AA5': '#5A6880', '#22D3EE': '#0E7FA0', '#6B7894': '#5F6D85', '#2A3242': '#DAE0E9', '#1F2532': '#FFFFFF', '#2E3747': '#C9D1DD',
+         '#DCE3EE': '#243044', '#283042': '#E9F0F7', '#3E4B62': '#9FB0C6', '#191E28': '#DDE5EF', '#5B6577': '#98A4B6', '#191D25': '#EDF0F5', '#5B2A31': '#EBB1B7',
+         '#FF8F8F': '#B4232F', '#3A1C22': '#FDECEE', '#8B3A44': '#DB7A84', '#5D6A82': '#66748C', '#0E1118': '#FFFFFF', '#181D26': '#FFFFFF', '#F1F5F9': '#0F172A',
+         '#0F1319': '#FFFFFF', '#2B3443': '#C9D1DD', '#3A475C': '#97A6BB', '#0C1016': '#FFFFFF', '#222A38': '#E6EBF2', '#0E1116': '#E8ECF2', '#222A37': '#D5DCE6',
+         '#8B97AD': '#55627A', '#AEB8CA': '#3B475C', '#0D1015': '#E2E7EE', '#141820': '#EDF1F6', '#0B0E13': '#AAB4C3', '#9AA6BA': '#55627A', '#8E99AD': '#5A6880',
+         '#22C55E': '#15803D', '#FFC233': '#A65A00', '#EF4444': '#C81E1E', '#F59E0B': '#A65A00'}
+
+def C(colour): return LIGHT.get(colour.upper(), colour) if THEME == 'light' else colour
+
+class _QtTexts(QTranslator):
+    """Standard buttons of Qt's own dialogs."""
+    def translate(self, context, text, note=None, n=-1):
+        return TRANSLATIONS.get(LANG, {}).get('qt:' + text.replace('&', ''))              # None = not translated; '' would blank Qt's texts and page sizes
+    def isEmpty(self): return False
+
+def load_ui_settings(app):
+    """Read language and theme and prepare Qt for them (direction, standard buttons, native title bars)."""
+    global LANG, THEME
+    st = _settings(); LANG = st.value('ui/language', 'en'); LANG = LANG if LANG in LANGUAGES else 'en'
+    want = st.value('ui/theme', 'dark'); want = want if want in THEMES else 'dark'; hints = app.styleHints()
+    if hasattr(hints, 'setColorScheme'): hints.setColorScheme({'dark': Qt.ColorScheme.Dark, 'light': Qt.ColorScheme.Light}.get(want, Qt.ColorScheme.Unknown))
+    THEME = want if want != 'system' else 'light' if hints.colorScheme() == Qt.ColorScheme.Light else 'dark'
+    app.setLayoutDirection(Qt.RightToLeft if LANG == 'ar' else Qt.LeftToRight)
+    for t in getattr(app, '_translators', []): app.removeTranslator(t)
+    app._translators = []
+    if LANG != 'en':
+        for t in (QTranslator(app), _QtTexts(app)):
+            if isinstance(t, _QtTexts) or t.load('qtbase_' + LANG, QLibraryInfo.path(QLibraryInfo.TranslationsPath)): app.installTranslator(t); app._translators.append(t)
 
 # 🎨 JackStrip identity — Ink/Slate surfaces, Signal Cyan accent, Tally Amber selection (see branding/BRAND.md)
 ACCENT = '#22D3EE'   # Signal Cyan (JackStrip identity)
@@ -29,7 +75,7 @@ QWidget { color: #E3E8F0; }
 QToolTip { background: #1F2633; color: #E3E8F0; border: 1px solid #334155; border-radius: 6px; padding: 6px 8px; }
 
 #TopBar { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #1A2130, stop:1 #141922); border-bottom: 1px solid #252D3B; }
-#Brand { font-size: 15pt; font-weight: 700; color: #FFFFFF; }
+#Brand { font-size: 15pt; font-weight: 700; color: #FFFFFE; }
 #BrandSub { font-size: 8.5pt; color: #7C8AA5; }
 #BrandAccent { color: #22D3EE; }
 #GroupCaption { font-size: 7.5pt; font-weight: 600; color: #6B7894; letter-spacing: 1px; }
@@ -76,7 +122,7 @@ QSpinBox::down-arrow, QDoubleSpinBox::down-arrow { image: url("@ARROW_DOWN@"); w
 QComboBox::down-arrow { image: url("@ARROW_DOWN@"); width: 10px; height: 7px; margin-right: 6px; }
 QTabBar::tab { background: transparent; color: #7C8AA5; padding: 8px 18px; margin-right: 2px; border-bottom: 2px solid transparent; font-weight: 600; }
 QTabBar::tab:hover { color: #DCE3EE; }
-QTabBar::tab:selected { color: #FFFFFF; border-bottom: 2px solid #22D3EE; }
+QTabBar::tab:selected { color: #FFFFFE; border-bottom: 2px solid #22D3EE; }
 
 QStatusBar { background: #0E1116; color: #7C8AA5; border-top: 1px solid #222A37; }
 QStatusBar QLabel { color: #8B97AD; padding: 0 6px; }
@@ -86,6 +132,9 @@ QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 4px; color:
 QDialog QLabel { color: #AEB8CA; }
 QDialogButtonBox QPushButton { min-width: 84px; }
 
+QTableView { gridline-color: #2E3747; }
+QTableView::item { padding: 0 4px; }
+
 QScrollBar:vertical, QScrollBar:horizontal { background: transparent; border: none; width: 10px; height: 10px; }
 QScrollBar::handle { background: #2E3747; border-radius: 5px; min-height: 30px; min-width: 30px; }
 QScrollBar::handle:hover { background: #3E4B62; }
@@ -93,6 +142,7 @@ QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
 QMenu { background: #181D26; border: 1px solid #2B3443; padding: 4px; }
 QMenu::item:selected { background: #0891B2; border-radius: 4px; }
 """
+
 
 
 # 🖼️ JackStrip logo embedded in the code (PNG, base64) — always available: script, portable EXE, any folder
@@ -218,18 +268,22 @@ def dark_title_bar(widget):
     if sys.platform != 'win32': return
     try:
         import ctypes
-        hwnd = int(widget.winId()); val = ctypes.c_int(1)
+        hwnd = int(widget.winId()); val = ctypes.c_int(int(THEME == "dark"))
         for attr in (20, 19):   # DWMWA_USE_IMMERSIVE_DARK_MODE (20 on Win10 20H1+/Win11, 19 on older builds)
             if ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(val), ctypes.sizeof(val)) == 0:
                 break
     except Exception:
         pass
 
+SPIN_FIX = qVersion() == '6.12.0'          # this Qt version draws the number on the frame of a spin box; right again in 6.12.1
+
 class _WindowPolish(QObject):
     """Gives every top-level window (main, dialogs, print preview, message boxes) the dark title bar."""
     def eventFilter(self, obj, ev):
         if ev.type() == QEvent.Show and isinstance(obj, QWidget) and obj.isWindow() and not obj.property('_polished'):
             obj.setProperty('_polished', True); dark_title_bar(obj)
+        elif SPIN_FIX and ev.type() == QEvent.Show and isinstance(obj, QAbstractSpinBox) and obj.layoutDirection() == Qt.LeftToRight:
+            obj.lineEdit().setTextMargins(8, 0, 0, 0)
         return False
 
 
@@ -389,7 +443,7 @@ def get_calibration(name):
 def set_calibration(name, meas_x, meas_y):
     sx, sy = factors_from_measurement(meas_x, meas_y)
     if abs(sx - 1) > CAL_LIMIT or abs(sy - 1) > CAL_LIMIT:
-        raise ValueError('Correction larger than 5 % — reprint the test page at Actual size (100 %).')
+        raise ValueError(T('Correction larger than 5 % — reprint the test page at Actual size (100 %).'))
     s = _settings(); k = _cal_key(name)
     for key, val in (('printer', name), ('sx', sx), ('sy', sy), ('meas_x', meas_x), ('meas_y', meas_y),
                      ('date', datetime.date.today().isoformat())):
@@ -411,7 +465,7 @@ def calibration_for(ptr):
 
 def paint_calibration_page(ptr, ref_x=CAL_REF_X, ref_y=CAL_REF_Y):
     """Uncorrected test page: 200 mm horizontal and 150 mm vertical rulers with 1/5/10 mm ticks."""
-    p = QPainter(ptr)
+    p = QPainter(ptr); p.setLayoutDirection(Qt.LeftToRight)
     mx, my = ptr.logicalDpiX() / 25.4, ptr.logicalDpiY() / 25.4
     ph_mm = ptr.pageRect(QPrinter.DevicePixel).height() / my
     if ph_mm < ref_y + 32: ref_y = 100.0
@@ -449,33 +503,32 @@ def paint_calibration_page(ptr, ref_x=CAL_REF_X, ref_y=CAL_REF_Y):
 class CalibrationDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle('Printer calibration'); self.resize(560, 470)
+        self.setWindowTitle(T('Printer calibration')); self.resize(560, 470)
         self.ref_x, self.ref_y = CAL_REF_X, CAL_REF_Y
         lay = QVBoxLayout(self); lay.setContentsMargins(18, 16, 18, 16); lay.setSpacing(12)
-        intro = QLabel('Printers often scale by 0.3–1 % even at "Actual size". Print the test page, measure the two '
-                       'rulers, and JackStrip will correct every later print on that printer.')
+        intro = QLabel(T('Printers often scale by 0.3–1 % even at "Actual size". Print the test page, measure the two rulers, and JackStrip will correct every later print on that printer.'))
         intro.setWordWrap(True); lay.addWidget(intro)
         form = QFormLayout(); form.setSpacing(10)
-        self.cmb = QComboBox(); self.cmb.addItems(QPrinterInfo.availablePrinterNames() or ['(no printer found)'])
+        self.cmb = QComboBox(); self.cmb.addItems(QPrinterInfo.availablePrinterNames() or [T('(no printer found)')])
         dflt = QPrinterInfo.defaultPrinterName()
         if dflt: self.cmb.setCurrentText(dflt)
         self.cmb.currentTextChanged.connect(self._refresh)
-        form.addRow('Printer:', self.cmb)
-        self.lbl_state = QLabel(); self.lbl_state.setWordWrap(True); form.addRow('Current:', self.lbl_state)
-        self.b_test = QPushButton('🖨  Print test page'); self.b_test.clicked.connect(self._print_test)
-        form.addRow('Step 1:', self.b_test)
+        form.addRow(T('Printer:'), self.cmb)
+        self.lbl_state = QLabel(); self.lbl_state.setWordWrap(True); form.addRow(T('Current:'), self.lbl_state)
+        self.b_test = QPushButton(T('🖨  Print test page')); self.b_test.clicked.connect(self._print_test)
+        form.addRow(T('Step 1:'), self.b_test)
         self.sp_x = QDoubleSpinBox(); self.sp_x.setDecimals(2); self.sp_x.setSingleStep(0.1); self.sp_x.setSuffix(' mm')
         self.sp_y = QDoubleSpinBox(); self.sp_y.setDecimals(2); self.sp_y.setSingleStep(0.1); self.sp_y.setSuffix(' mm')
         self._set_ranges()
         self.sp_x.valueChanged.connect(self._preview); self.sp_y.valueChanged.connect(self._preview)
         self.lbl_x = QLabel(); self.lbl_y = QLabel()
-        form.addRow('Step 2:', self.lbl_x); form.addRow('', self.sp_x)
+        form.addRow(T('Step 2:'), self.lbl_x); form.addRow('', self.sp_x)
         form.addRow('', self.lbl_y); form.addRow('', self.sp_y)
-        self.lbl_res = QLabel(); self.lbl_res.setWordWrap(True); form.addRow('Result:', self.lbl_res)
+        self.lbl_res = QLabel(); self.lbl_res.setWordWrap(True); form.addRow(T('Result:'), self.lbl_res)
         lay.addLayout(form)
         btns = QDialogButtonBox()
-        self.b_save = btns.addButton('Save calibration', QDialogButtonBox.AcceptRole); self.b_save.setObjectName('Primary')
-        self.b_reset = btns.addButton('Remove calibration', QDialogButtonBox.ResetRole); self.b_reset.setObjectName('Danger')
+        self.b_save = btns.addButton(T('Save calibration'), QDialogButtonBox.AcceptRole); self.b_save.setObjectName('Primary')
+        self.b_reset = btns.addButton(T('Remove calibration'), QDialogButtonBox.ResetRole); self.b_reset.setObjectName('Danger')
         btns.addButton(QDialogButtonBox.Close)
         self.b_save.clicked.connect(self._save); self.b_reset.clicked.connect(self._reset); btns.rejected.connect(self.reject)
         lay.addWidget(btns)
@@ -489,33 +542,32 @@ class CalibrationDialog(QDialog):
         name = self.cmb.currentText(); c = get_calibration(name)
         virtual = any(k in name.lower() for k in ('pdf', 'xps', 'onenote', 'fax'))
         if virtual:
-            self.lbl_state.setText('Virtual printer: output is an exact 1:1 file, no calibration needed.')
+            self.lbl_state.setText(T('Virtual printer: output is an exact 1:1 file, no calibration needed.'))
         elif c:
-            self.lbl_state.setText(f'<span style="color:#22C55E">Calibrated {c["date"]}</span>: X ×{c["sx"]:.4f}, Y ×{c["sy"]:.4f} '
-                                   f'(measured {c["meas_x"]:.2f} / {c["meas_y"]:.2f} mm)')
+            self.lbl_state.setText(T('<span style="color:#22C55E">Calibrated {0}</span>: X ×{1:.4f}, Y ×{2:.4f} (measured {3:.2f} / {4:.2f} mm)', c["date"], c["sx"], c["sy"], c["meas_x"], c["meas_y"]))
         else:
-            self.lbl_state.setText('<span style="color:#FFC233">Not calibrated</span>')
+            self.lbl_state.setText(T('<span style="color:#FFC233">Not calibrated</span>'))
         for w in (self.b_test, self.sp_x, self.sp_y, self.b_save): w.setEnabled(not virtual)
         self.b_reset.setEnabled(bool(c))
-        self.lbl_x.setText(f'Measured length of the {int(self.ref_x)} mm horizontal ruler:')
-        self.lbl_y.setText(f'Measured length of the {int(self.ref_y)} mm vertical ruler:')
+        self.lbl_x.setText(T('Measured length of the {0} mm horizontal ruler:', int(self.ref_x)))
+        self.lbl_y.setText(T('Measured length of the {0} mm vertical ruler:', int(self.ref_y)))
         self._preview()
 
     def _preview(self):
         sx, sy = factors_from_measurement(self.sp_x.value(), self.sp_y.value(), self.ref_x, self.ref_y)
         dev = max(abs(sx - 1), abs(sy - 1))
-        txt = f'Correction X ×{sx:.4f} ({(sx - 1) * 100:+.2f} %), Y ×{sy:.4f} ({(sy - 1) * 100:+.2f} %)'
+        txt = T('Correction X: {0} ({1} %), Y: {2} ({3} %)', f'×{sx:.4f}', f'{(sx - 1) * 100:+.2f}', f'×{sy:.4f}', f'{(sy - 1) * 100:+.2f}')
         if dev > CAL_LIMIT:
-            txt += '<br><span style="color:#EF4444">Over 5 %: the page was not printed at Actual size. Reprint.</span>'
+            txt += f'<br><span style="color:{C("#EF4444")}">' + T('Over 5 %: the page was not printed at Actual size. Reprint.') + '</span>'
         elif dev > CAL_WARN:
-            txt += '<br><span style="color:#FFC233">Over 3 %: check that "Fit to page" was off.</span>'
+            txt += f'<br><span style="color:{C("#FFC233")}">' + T('Over 3 %: check that "Fit to page" was off.') + '</span>'
         self.lbl_res.setText(txt)
         self.b_save.setEnabled(dev <= CAL_LIMIT and self.b_test.isEnabled())
 
     def _print_test(self):
         ptr = QPrinter(QPrinter.HighResolution); ptr.setPrinterName(self.cmb.currentText())
         ptr.setPageSize(QPageSize(QPageSize.A4)); ptr.setPageOrientation(QPageLayout.Landscape)
-        dlg = QPrintDialog(ptr, self); dlg.setWindowTitle('Print calibration page (Actual size / 100 %)')
+        dlg = QPrintDialog(ptr, self); dlg.setWindowTitle(T('Print calibration page (Actual size / 100 %)'))
         if dlg.exec() == QDialog.Accepted:
             self.cmb.setCurrentText(ptr.printerName())
             self.ref_x, self.ref_y = paint_calibration_page(ptr)
@@ -525,11 +577,10 @@ class CalibrationDialog(QDialog):
         try:
             sx, sy = set_calibration(self.cmb.currentText(), self.sp_x.value(), self.sp_y.value())
         except ValueError as e:
-            QMessageBox.warning(self, 'Calibration', str(e)); return
+            QMessageBox.warning(self, T('Calibration'), str(e)); return
         self._refresh()
-        QMessageBox.information(self, 'Calibration saved',
-                                f'Saved for "{self.cmb.currentText()}": X ×{sx:.4f}, Y ×{sy:.4f}.\n'
-                                'Print a project and check its 100 mm line to confirm.')
+        QMessageBox.information(self, T('Calibration saved'),
+                                T('Saved for "{0}": X ×{1:.4f}, Y ×{2:.4f}.\nPrint a project and check its 100 mm line to confirm.', self.cmb.currentText(), sx, sy))
 
     def _reset(self):
         clear_calibration(self.cmb.currentText()); self._refresh()
@@ -537,6 +588,7 @@ class CalibrationDialog(QDialog):
 def apply_theme(app):
     """Fusion + dark palette (covers native dialogs: print preview, colour picker, message boxes) + QSS."""
     global UI_FONT
+    load_ui_settings(app)
     fams = set(QFontDatabase.families())
     for fam in ('Segoe UI Variable Text', 'Segoe UI', 'Inter', 'Roboto', 'Noto Sans', 'DejaVu Sans'):
         if fam in fams: UI_FONT = fam; break
@@ -548,12 +600,12 @@ def apply_theme(app):
                       (QPalette.ButtonText, '#DCE3EE'), (QPalette.Highlight, '#0891B2'), (QPalette.HighlightedText, '#FFFFFF'),
                       (QPalette.ToolTipBase, '#1F2633'), (QPalette.ToolTipText, '#E3E8F0'), (QPalette.Link, '#22D3EE'),
                       (QPalette.PlaceholderText, '#5B6577'), (QPalette.Mid, '#2E3747'), (QPalette.Dark, '#0B0E13')]:
-        p.setColor(role, QColor(col))
+        p.setColor(role, QColor(C(col)))
     for role in (QPalette.Text, QPalette.ButtonText, QPalette.WindowText):
-        p.setColor(QPalette.Disabled, role, QColor('#5B6577'))
+        p.setColor(QPalette.Disabled, role, QColor(C('#5B6577')))
     app.setPalette(p)
     app.setWindowIcon(logo_icon())
-    app._polish = _WindowPolish(app); app.installEventFilter(app._polish)
+    if not hasattr(app, '_polish'): app._polish = _WindowPolish(app); app.installEventFilter(app._polish)
     # chevron images for spin boxes / combos (QSS cannot draw triangles); written once to the temp folder
     from PySide6.QtCore import QStandardPaths
     from PySide6.QtGui import QPolygonF
@@ -563,17 +615,29 @@ def apply_theme(app):
     for name, pts in (('up', [(1, 9), (9, 2), (17, 9)]), ('down', [(1, 3), (9, 10), (17, 3)])):
         pm = QPixmap(18, 12); pm.fill(Qt.transparent)
         qp = QPainter(pm); qp.setRenderHint(QPainter.Antialiasing)
-        qp.setPen(QPen(QColor('#9AA6BA'), 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        qp.setPen(QPen(QColor(C('#9AA6BA')), 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
         qp.drawPolyline(QPolygonF([QPointF(x, y) for x, y in pts])); qp.end()
-        paths[name] = os.path.join(tmp, f'arrow_{name}.png').replace('\\', '/'); pm.save(paths[name])
-    app.setStyleSheet(QSS.replace('@ARROW_UP@', paths['up']).replace('@ARROW_DOWN@', paths['down']))
+        paths[name] = os.path.join(tmp, f'arrow_{name}_{THEME}.png').replace('\\', '/'); pm.save(paths[name])
+    app.setStyleSheet(re.sub('#[0-9A-Fa-f]{6}', lambda m: C(m[0]), QSS if LANG != 'ar' else QSS.replace('letter-spacing: 1px', 'letter-spacing: 0px')).replace('@ARROW_UP@', paths['up']).replace('@ARROW_DOWN@', paths['down']))
 
 def color_swatch(hex_color, size=14):
     pm = QPixmap(size, size); pm.fill(Qt.transparent)
     qp = QPainter(pm); qp.setRenderHint(QPainter.Antialiasing)
-    qp.setPen(QPen(QColor(255, 255, 255, 70), 1)); qp.setBrush(QColor(hex_color))
+    qp.setPen(QPen(QColor(0, 0, 0, 90) if THEME == 'light' else QColor(255, 255, 255, 70), 1)); qp.setBrush(QColor(hex_color))
     qp.drawRoundedRect(QRectF(0.5, 0.5, size - 1, size - 1), 3, 3); qp.end()
     return QIcon(pm)
+
+def type_icon(types, dot, h=16):
+    """Confidence colour as a dot, then the type letters: one wide badge, or two narrow ones side by side."""
+    pm = QPixmap(76, h * 2); pm.setDevicePixelRatio(2); pm.fill(Qt.transparent)
+    qp = QPainter(pm); qp.setRenderHint(QPainter.Antialiasing); qp.setPen(Qt.NoPen)
+    qp.setBrush(QColor(dot)); qp.drawEllipse(QRectF(0, h / 2 - 4, 8, 8))
+    f = QFont(UI_FONT); f.setPixelSize(h - 5); f.setBold(True); qp.setFont(f); bw = 26 / max(len(types), 1)
+    for i, k in enumerate(types):
+        r = QRectF(12 + i * bw, 0, bw - (1 if len(types) > 1 else 0), h)
+        qp.setPen(Qt.NoPen); qp.setBrush(QColor(PANEL_TYPES[k][1])); qp.drawRoundedRect(r, 3, 3)
+        qp.setPen(QColor('#FFFFFF')); qp.drawText(r, Qt.AlignCenter, k)
+    qp.end(); ic = QIcon(pm); ic.addPixmap(pm, QIcon.Selected); return ic            # not dimmed in the selected row
 
 def v_sep():
     f = QFrame(); f.setObjectName('VSep'); f.setFixedWidth(1); f.setMinimumHeight(30); return f
@@ -744,14 +808,14 @@ VERIFIED_TEMPLATES.update({
     'Canford Keystone connection panel 1x8 (44-3795)':           _canford_x(128, 8, 18.55, 56.5, '44-3795', cat=_ND),
     'Canford Keystone connection panel 1x16 (44-3793)':          _canford_x(129, 16, 17.55, 26.5, '44-3793', cat=_ND),
     'Canford Keystone connection panel 1x24 (44-3791)':          _canford_x(130, 24, 9.3, 18.0, '44-3791', cat=_ND),
-    'Canford opticalCON panel 8-way (46-3480)':                  _canford_x(184, 8, 23.8, 55.0, '46-3480', cat=_ND),
-    'Canford opticalCON panel 12-way (46-3481)':                 _canford_x(185, 12, 23.8, 35.0, '46-3481', cat=_ND),
-    'Canford opticalCON / fibre panel 16-way, 26.5 mm (46-3482)': _canford_x(122, 16, 17.55, 26.5, '46-3482', cat=_ND),
-    'Canford fibre panel LC duplex 20-way (46-3671)':            _canford_x(123, 20, 16.8, 21.0, '46-3671', cat=_ND),
-    'Canford fibre panel LC duplex 24-way (46-3674)':            _canford_x(124, 24, 17.925, 17.25, '46-3674', cat=_ND),
-    'Canford fibre panel SC simplex 16-way (46-3587)':           _canford_x(126, 16, 17.925, 26.45, '46-3587', cat=_ND,
+    'Canford opticalCON panel 8-way (46-3480)':                  _canford_x(184, 8, 23.8, 55.0, '46-3480', cat='Fibre'),
+    'Canford opticalCON panel 12-way (46-3481)':                 _canford_x(185, 12, 23.8, 35.0, '46-3481', cat='Fibre'),
+    'Canford opticalCON / fibre panel 16-way, 26.5 mm (46-3482)': _canford_x(122, 16, 17.55, 26.5, '46-3482', cat='Fibre'),
+    'Canford fibre panel LC duplex 20-way (46-3671)':            _canford_x(123, 20, 16.8, 21.0, '46-3671', cat='Fibre'),
+    'Canford fibre panel LC duplex 24-way (46-3674)':            _canford_x(124, 24, 17.925, 17.25, '46-3674', cat='Fibre'),
+    'Canford fibre panel SC simplex 16-way (46-3587)':           _canford_x(126, 16, 17.925, 26.45, '46-3587', cat='Fibre',
         note='Printed values used; some lines in the drawing are up to 0.25 mm off them. '),
-    'Canford fibre panel ST 20-way (46-3511)':                   _canford_x(127, 20, 17.925, 396.75 / 19, '46-3511 (1x20), 46-3531 (2x20)', cat=_ND),
+    'Canford fibre panel ST 20-way (46-3511)':                   _canford_x(127, 20, 17.925, 396.75 / 19, '46-3511 (1x20), 46-3531 (2x20)', cat='Fibre'),
     'Canford tailboard panel 2U 2-way (47-9165)':                _canford_x(105, 2, 123.3, 186.0, '47-9165'),
     'Canford tailboard panel 2U 4-way (47-8586)':                _canford_x(107, 4, 30.3, 124.0, '47-8586, 47-9166'),
     'Canford tailboard panel 2U 5-way (47-8587)':                _canford_x(108, 5, 30.3, 93.0, '47-8587'),
@@ -1057,19 +1121,19 @@ VERIFIED_TEMPLATES.update({
     'AVP Datapatch RS422 1x16 1RU (JR-16)': _avp_cat(16, 1, _ND, 1.054, 17.0, 0.568, 0.595, 43, 'JR-16, JR-16N', _DP),
     'AVP Datapatch RS422 2x16 2RU (JR-32)': _avp_cat(16, 2, _ND, 1.046, 16.624, 0.8, 0.469, 43, 'JR-32, JR-32N', _DP),
     'AVP Datapatch RS422 2x24 2RU (JR-48)': _avp_cat(24, 2, _ND, 0.682, 16.624, 0.8, 0.469, 43, 'JR-48, JR-48N', _DP),
-    'AVP Universal bulkhead 1x12 1RU (WK-U112E1)':         _avp_cat(12, 1, _BNC, 1.438, 17.0, 0.413, 0.594, 49, 'WK-U112E1-Z'),
-    'AVP Universal bulkhead 2x12 2RU / 3RU (WK-U212E2/E3)': _avp_cat(12, 2, _BNC, 1.438, 17.0, 0.413, 0.594, 49, 'WK-U212E2-Z, WK-U212E3-Z'),
-    'AVP Universal bulkhead 1x16 1RU (WK-U116E1)':         _avp_cat(16, 1, _BNC, 1.063, 17.0, 0.413, 0.528, 49, 'WK-U116E1-Z'),
-    'AVP Universal bulkhead 2x16 2RU / 3RU (WK-U216E2/E3)': _avp_cat(16, 2, _BNC, 1.063, 17.0, 0.413, 0.528, 49, 'WK-U216E2-Z, WK-U216E3-Z'),
+    'AVP Universal bulkhead 1x12 1RU (WK-U112E1)':         _avp_cat(12, 1, 'Video', 1.438, 17.0, 0.413, 0.594, 49, 'WK-U112E1-Z'),
+    'AVP Universal bulkhead 2x12 2RU / 3RU (WK-U212E2/E3)': _avp_cat(12, 2, 'Video', 1.438, 17.0, 0.413, 0.594, 49, 'WK-U212E2-Z, WK-U212E3-Z'),
+    'AVP Universal bulkhead 1x16 1RU (WK-U116E1)':         _avp_cat(16, 1, 'Video', 1.063, 17.0, 0.413, 0.528, 49, 'WK-U116E1-Z'),
+    'AVP Universal bulkhead 2x16 2RU / 3RU (WK-U216E2/E3)': _avp_cat(16, 2, 'Video', 1.063, 17.0, 0.413, 0.528, 49, 'WK-U216E2-Z, WK-U216E3-Z'),
     'AVP Modular bulkhead 1x6 2RU (WK-MSB106E2)':
-        _avp_cat(6, 1, _BNC, 2.65, 17.226, 0.413, 1.988, 52, 'WK-MSB106E2-Z, WK-M3B106E2-Z, WK-M3B106E2-Z-180',
+        _avp_cat(6, 1, 'Video', 2.65, 17.226, 0.413, 1.988, 52, 'WK-MSB106E2-Z, WK-M3B106E2-Z, WK-M3B106E2-Z-180',
                  'The page prints 0.663 in from the strip end to the first cell. '),
 })
 # ✅ Argosy (added V9.16, 23-12-2026): "Designation Strip" PDFs linked on argosycable.com, dimensions printed in mm on the drawings.
 #   16-way: 1.10 + 16 x 26.80 + 15 x 0.20 + 1.10 = 434; 20-way: 434 printed; 24-way: 1.10 + 24 x 17.80 + 23 x 0.20 + 1.10 = 434.
 #   The three strips are drawn at the same length, and the pitches measured on the drawings are 27.0, 21.7 and 18.0 mm.
 def _argosy(ch, pitch, first, note):
-    return {'ports': ch, 'rows': 1, 'category': _BNC, 'label_width': pitch, 'label_height': 8.0, 'spacing': pitch, 'total_length': 434.0,
+    return {'ports': ch, 'rows': 1, 'category': 'Video', 'label_width': pitch, 'label_height': 8.0, 'spacing': pitch, 'total_length': 434.0,
             'center_gap': 0.0, 'side_margin': round((434.0 - ch * pitch) / 2, 3),
             'source': (f'Argosy drawing 00163 rev A "BNC Term" (argosycable.com, Designation Strip of F-type panel 100540), {ch}-way sheet: '
                        f'{note}, strip 8 mm high with 6 mm text cells, length 434 mm; first position {first:g} mm. '
@@ -1175,13 +1239,13 @@ VERIFIED_TEMPLATES.update({
     'Bittree Micro-Video 2x48 1.5RU (16.9 in strip)': _bt_dwg(_even(.225, .35, 48), 2, 'Video', 16.9, 18.44, 'B96H-2MVTHD', '16.9 in strip on the drawing', 'High-Density Micro-Video 2x48 1.5RU'),
     'Bittree 12G+ Micro-Video 2x48 2RU (16.9 in strip)': _bt_dwg(_BT_MIC, 2, 'Video', 16.9, 18.44, 'S96T-2MVTDK', '16.9 in strip on the drawing', '12G+ Micro-Video 2x48 2RU', even=False),
     'Bittree 12G+ Micro-Video 2x32 2RU (16.9 in strip)': _bt_dwg(_even(.514, .512, 32), 2, 'Video', 16.9, 18.44, 'S64T-2MVTBK', '16.9 in strip on the drawing', '12G+ Micro-Video 2x32 2RU'),
-    'Bittree 12G+ BNC / F bulkhead 1x16 1RU (DS580-10)': _bt_dwg(_even(.781, 1.0, 16), 1, _BNC, 16.562, 10.41, 'BH-B116A1B12 / CP0326', 'DS580-10', 'BNC 1x16 1RU BH-B116, F connector 1x16 CP0326'),
-    'Bittree 12G+ BNC bulkhead 2x16 2RU (DS580-10)':     _bt_dwg(_even(.78, 1.0, 16), 2, _BNC, 16.56, 12.7, 'BH-B216A2B12', 'DS580-10', 'BNC 2x16 2RU BH-B216'),
-    'Bittree 12G+ BNC bulkhead 1x24 1RU (DS580-20)':     _bt_dwg(_even(.62, .72, 24), 1, _BNC, 17.8, 10.16, 'BH-B124A1B12', 'DS580-20', 'BNC 1x24 1RU BH-B124'),
-    'Bittree 12G+ BNC bulkhead 2x24 2RU (DS580-20)':     _bt_dwg(_even(.62, .72, 24), 2, _BNC, 17.8, 10.16, 'BH-B224A2B12', 'DS580-20', 'BNC 2x24 2RU BH-B224'),
+    'Bittree 12G+ BNC / F bulkhead 1x16 1RU (DS580-10)': _bt_dwg(_even(.781, 1.0, 16), 1, 'Video', 16.562, 10.41, 'BH-B116A1B12 / CP0326', 'DS580-10', 'BNC 1x16 1RU BH-B116, F connector 1x16 CP0326'),
+    'Bittree 12G+ BNC bulkhead 2x16 2RU (DS580-10)':     _bt_dwg(_even(.78, 1.0, 16), 2, 'Video', 16.56, 12.7, 'BH-B216A2B12', 'DS580-10', 'BNC 2x16 2RU BH-B216'),
+    'Bittree 12G+ BNC bulkhead 1x24 1RU (DS580-20)':     _bt_dwg(_even(.62, .72, 24), 1, 'Video', 17.8, 10.16, 'BH-B124A1B12', 'DS580-20', 'BNC 1x24 1RU BH-B124'),
+    'Bittree 12G+ BNC bulkhead 2x24 2RU (DS580-20)':     _bt_dwg(_even(.62, .72, 24), 2, 'Video', 17.8, 10.16, 'BH-B224A2B12', 'DS580-20', 'BNC 2x24 2RU BH-B224'),
     'Bittree 12G+ DIN 1.0/2.3 / Micro BNC bulkhead 2x48 1RU (DS430-15)':
-        _bt_dwg(_even(.2075, .355, 48), 2, _BNC, 17.1, 9.52, 'BH-B248A2B12D / BH-B248A2B12M', 'DS430-15', 'BH-B248 with DIN 1.0/2.3 or Micro BNC; height 9.52 mm = visible area of the strip'),
-    'Bittree F connector bulkhead 1x12 1RU (DS580-10)':  _bt_dwg(_even(1.406, 1.25, 12), 1, _BNC, 16.562, 10.41, 'CP0331', 'DS580-10', 'F connector 1x12 1RU CP0331'),
+        _bt_dwg(_even(.2075, .355, 48), 2, 'Video', 17.1, 9.52, 'BH-B248A2B12D / BH-B248A2B12M', 'DS430-15', 'BH-B248 with DIN 1.0/2.3 or Micro BNC; height 9.52 mm = visible area of the strip'),
+    'Bittree F connector bulkhead 1x12 1RU (DS580-10)':  _bt_dwg(_even(1.406, 1.25, 12), 1, 'Video', 16.562, 10.41, 'CP0331', 'DS580-10', 'F connector 1x12 1RU CP0331'),
     'Bittree CAP0271 TT monitor patchbay 1x32 + MON 1RU (DS800-10)':
         _bt_dwg([*_even(.2909, .49, 32), 16.2559], 1, 'Audio', 16.56, 18.41, 'e-coustic-systems-monitor-patchbay-tt-audio-CAP0271', 'DS800-10',
                 'CAP0271; port 33 = MON jack, 0.775 in after jack 32', even=False),
@@ -1407,8 +1471,38 @@ def _build_product_index():
 
 PRODUCT_INDEX = _build_product_index()          # (product code, template name, rows or None)
 
-def find_panels(query, library, limit=60):
-    """Search by product code or by words. Returns [(template name, product code or '', rows or None)], best match first."""
+# Type letters for searching: "V 2x32". They come from the category, so no template name (old projects refer to it) contains one.
+PANEL_TYPES = {'V': ('Video', '#2563EB'), 'A': ('Audio', '#15803D'), 'N': ('Network / Data', '#7C3AED'),
+               'F': ('Fibre', '#0E7490'), 'I': ('Intercom', '#BE185D'), 'P': ('Power', '#B91C1C')}
+CATEGORIES = [c for c, _ in PANEL_TYPES.values()] + ['Custom']
+_ALSO_TYPES = {n: 'V' for n in VERIFIED_TEMPLATES if n.startswith(('Canford XLR / universal', 'Canford universal connection'))}   # any D-shape connector
+
+def panel_types(name, t):
+    """Type letters of a template, main one first; '' for the category Custom."""
+    return next((k for k, (c, _) in PANEL_TYPES.items() if c == t.get('category')), '') + _ALSO_TYPES.get(name, '')
+
+def split_type(query):
+    """'v 2x32' -> ('V', '2x32'). The letter must be the first word."""
+    w = query.split(None, 1)
+    if w and w[0].upper() in PANEL_TYPES: return w[0].upper(), w[1] if len(w) > 1 else ''
+    return '', query
+
+def panel_category(cat, model):
+    """Category of a stored bay. Factory panels take the current one: V9.16 and V9.17 saved a wrong name for 14 video panels."""
+    return DEFAULT_TEMPLATES[model]['category'] if model in DEFAULT_TEMPLATES else cat
+
+def find_panels(query, library, limit=60, kind=''):
+    """Search by product code or by words. A type letter as first word, or `kind`, limits the result to that type.
+    Returns [(template name, product code or '', rows or None)], best match first."""
+    letter, rest = split_type(query)
+    if letter or kind:
+        phrase = ' '.join(query.lower().split())                                  # "F connector" is also the name of a video connector
+        named = [(n, '', None) for n in library if rest.strip() and re.search(rf'(?<!\w){re.escape(phrase)}', n.lower())] if letter else []
+        hits = find_panels_any(rest, {n: t for n, t in library.items() if (letter or kind) in panel_types(n, t)}, limit)
+        return (named + [h for h in hits if h not in named])[:limit]
+    return find_panels_any(query, library, limit)
+
+def find_panels_any(query, library, limit=60):
     q = _norm_code(query); words = query.lower().replace('×', 'x').replace('m&m', 'mosses').split()
     if not q: return [(n, '', None) for n in library][:limit]
     out, seen = [], set()
@@ -1472,10 +1566,10 @@ def template_confidence(t):
 
 def conf_label(level, with_icon=True):
     icon, text, _ = CONF_LEVELS.get(level, CONF_LEVELS['estimated'])
-    return f'{icon} {text}' if with_icon else text
+    return f'{icon} {T(text)}' if with_icon else T(text)
 
 def conf_color(level):
-    return CONF_LEVELS.get(level, CONF_LEVELS['estimated'])[2]
+    return C(CONF_LEVELS.get(level, CONF_LEVELS['estimated'])[2])
 
 def derive_confidence(c, library):
     """For projects/Excel files without a stored level: compare the bay with its library template."""
@@ -1571,8 +1665,8 @@ def save_library(lib):
             return path
         except OSError as e:
             errors.append(f'{path}: {e}')
-    QMessageBox.critical(None, 'Template library not saved',
-                         'The template library could not be written:\n\n' + '\n'.join(errors))
+    QMessageBox.critical(None, T('Template library not saved'),
+                         T('The template library could not be written:\n\n') + '\n'.join(errors))
     return None
 
 # ─────────────────────────────────────────────────────────────
@@ -1675,21 +1769,21 @@ class ParameterSketchWidget(QWidget):
 
     def paintEvent(self, event):
         painter = QPainter(self); painter.setRenderHint(QPainter.Antialiasing)
-        painter.fillRect(self.rect(), QColor('#0F1319'))
-        painter.setPen(QPen(QColor('#2B3443'), 1, Qt.DashLine))
+        painter.setLayoutDirection(Qt.LeftToRight); painter.fillRect(self.rect(), QColor(C('#0F1319')))
+        painter.setPen(QPen(QColor(C('#2B3443')), 1, Qt.DashLine))
         painter.drawRect(self.rect().adjusted(2, 2, -2, -2))
 
         w = self.width()
-        painter.setPen(QPen(QColor('#3B82F6'), 1.5)); painter.setBrush(QColor('#1F2532'))
+        painter.setPen(QPen(QColor('#3B82F6'), 1.5)); painter.setBrush(QColor(C('#1F2532')))
         if self.center_gap > 0:
             hw = (w - 90) / 2
             painter.drawRect(QRectF(35, 25, hw, 45)); painter.drawRect(QRectF(35 + hw + 20, 25, hw, 45))
         else:
             painter.drawRect(QRectF(35, 25, w - 70, 45))
 
-        painter.setFont(QFont(UI_FONT, 8)); painter.setPen(QPen(QColor('#F59E0B'), 1))
-        painter.drawText(20, 92, "◄ Side Margin"); painter.setPen(QPen(QColor('#60A5FA'), 1))
-        painter.drawText(int(w / 2 - 45), 92, "◄-- Pitch --►")
+        painter.setFont(QFont(UI_FONT, 8)); painter.setPen(QPen(QColor(C('#F59E0B')), 1))
+        painter.drawText(20, 92, T("◄ Side Margin")); painter.setPen(QPen(QColor('#60A5FA'), 1))
+        painter.drawText(int(w / 2 - 45), 92, T("◄-- Pitch --►"))
 
 MARGIN_TIP = ('Side margin = strip end → edge of the first jack cell (cell width = pitch).\n'
               'Negative when the end jacks sit closer to the strip ends than half a pitch (e.g. D-sub, XLR panels):\n'
@@ -1729,7 +1823,7 @@ class AddTemplateDialog(QDialog):
     def __init__(self, parent=None, library=None):
         super().__init__(parent)
         self.library = library if library is not None else {}
-        self.setWindowTitle('Add New Custom Panel')
+        self.setWindowTitle(T('Add New Custom Panel'))
         outer, layout = scroll_body(self)
         self.sketch_widget = ParameterSketchWidget(0.0)
         layout.addWidget(self.sketch_widget)
@@ -1738,30 +1832,32 @@ class AddTemplateDialog(QDialog):
         self.name_edit = QLineEdit()
         self.ports_spin = QSpinBox(); self.ports_spin.setRange(1, MAX_PORTS); self.ports_spin.setValue(48)
         self.rows_spin = QSpinBox(); self.rows_spin.setRange(1, len(ROWS)); self.rows_spin.setValue(2)
-        self.cat_combo = QComboBox(); self.cat_combo.addItems(['Audio', 'Video', 'Network / Data', 'Custom'])
+        self.cat_combo = QComboBox()
+        for k in CATEGORIES: self.cat_combo.addItem(T(k), k)
+        self.cat_combo.setCurrentIndex(self.cat_combo.findData('Audio'))
         
         self.ts_spin = QDoubleSpinBox(); self.ts_spin.setRange(10.0, 500.0); self.ts_spin.setValue(408.0)
         self.w_spin = QDoubleSpinBox(); self.w_spin.setRange(2.0, 200.0); self.w_spin.setValue(8.46)
         self.h_spin = QDoubleSpinBox(); self.h_spin.setRange(2.0, 40.0); self.h_spin.setValue(8.0)
         self.g_spin = QDoubleSpinBox(); self.g_spin.setRange(0.0, 100.0); self.g_spin.setValue(15.0)
         self.m_spin = QDoubleSpinBox(); self.m_spin.setRange(-100.0, 200.0); self.m_spin.setValue(10.0)
-        self.m_spin.setToolTip(MARGIN_TIP)
+        self.m_spin.setToolTip(T(MARGIN_TIP))
         self.r_spin = QDoubleSpinBox(); self.r_spin.setRange(-100.0, 200.0); self.r_spin.setValue(10.0)
-        self.r_spin.setToolTip(MARGIN_TIP); link_margins(self.m_spin, self.r_spin)
+        self.r_spin.setToolTip(T(MARGIN_TIP)); link_margins(self.m_spin, self.r_spin)
 
         self.g_spin.valueChanged.connect(lambda val: self.sketch_widget.set_center_gap(val))
         self.sketch_widget.set_center_gap(self.g_spin.value())
 
-        form.addRow('Model Name:', self.name_edit); form.addRow('Ports:', self.ports_spin)
-        form.addRow('Rows:', self.rows_spin); form.addRow('Category:', self.cat_combo)
-        form.addRow('Total Span (pitch × ports):', self.ts_spin); form.addRow('Label Width:', self.w_spin)
-        form.addRow('Label Height:', self.h_spin); form.addRow('Center Gap:', self.g_spin)
-        form.addRow('Left Margin (before J01):', self.m_spin); form.addRow('Right Margin:', self.r_spin)
+        form.addRow(T('Model Name:'), self.name_edit); form.addRow(T('Ports:'), self.ports_spin)
+        form.addRow(T('Rows:'), self.rows_spin); form.addRow(T('Category:'), self.cat_combo)
+        form.addRow(T('Total Span (pitch × ports):'), self.ts_spin); form.addRow(T('Label Width:'), self.w_spin)
+        form.addRow(T('Label Height:'), self.h_spin); form.addRow(T('Center Gap:'), self.g_spin)
+        form.addRow(T('Left Margin (before J01):'), self.m_spin); form.addRow(T('Right Margin:'), self.r_spin)
         self.conf_combo = QComboBox()
         for lvl in ('measured', 'manufacturer', 'estimated'):
             self.conf_combo.addItem(conf_label(lvl), lvl)
-        self.src_edit = QLineEdit(); self.src_edit.setPlaceholderText('e.g. "Caliper on unit #2, 18-12-2026" or datasheet URL')
-        form.addRow('Data confidence:', self.conf_combo); form.addRow('Source / notes:', self.src_edit)
+        self.src_edit = QLineEdit(); self.src_edit.setPlaceholderText(T('e.g. "Caliper on unit #2, 18-12-2026" or datasheet URL'))
+        form.addRow(T('Data confidence:'), self.conf_combo); form.addRow(T('Source / notes:'), self.src_edit)
         layout.addLayout(form)
         for sp in (self.ts_spin, self.w_spin, self.h_spin, self.g_spin, self.m_spin, self.r_spin): sp.setDecimals(3)
         for sp in (self.ts_spin, self.w_spin, self.h_spin, self.g_spin, self.m_spin, self.r_spin): sp.setSuffix(' mm')
@@ -1779,22 +1875,21 @@ class AddTemplateDialog(QDialog):
     def _check(self):
         name = self.name_edit.text().strip()
         if not name:
-            return self._refuse('Model name missing', 'Type a name for the panel. Nothing has been saved yet.', self.name_edit)
+            return self._refuse(T('Model name missing'), T('Type a name for the panel. Nothing has been saved yet.'), self.name_edit)
         if name in DEFAULT_TEMPLATES:
-            return self._refuse('Name already used', f'"{name}" is a built-in panel and cannot be replaced.\nChoose another name, for example "{name} (mine)".',
+            return self._refuse(T('Name already used'), T('"{0}" is a built-in panel and cannot be replaced.\nChoose another name, for example "{1} (mine)".', name, name),
                                 self.name_edit)
         p, w = self.ts_spin.value() / self.ports_spin.value(), self.w_spin.value()
         if w > p + 0.005:
-            return self._refuse('Labels overlap', f'The pitch is {p:.3f} mm (total span / ports). Make the label width at most {p:.2f} mm.', self.w_spin)
+            return self._refuse(T('Labels overlap'), T('The pitch is {0:.3f} mm (total span / ports). Make the label width at most {1:.2f} mm.', p, p), self.w_spin)
         over = edge_overhang(p, w, min(self.m_spin.value(), self.r_spin.value()))
         if over > 0.005:
-            return self._refuse('End labels off the strip', f'The end labels stick out {over:.2f} mm past the strip ends.\n'
-                                'Make the label width smaller or the margins larger.', self.w_spin)
+            return self._refuse(T('End labels off the strip'), T('The end labels stick out {0:.2f} mm past the strip ends.\nMake the label width smaller or the margins larger.', over), self.w_spin)
         if self.conf_combo.currentData() in TRUSTED_LEVELS and not self.src_edit.text().strip():
-            QMessageBox.warning(self, 'Source required',
-                                'Measured or manufacturer data needs a source (who/how measured, or the datasheet).')
+            QMessageBox.warning(self, T('Source required'),
+                                T('Measured or manufacturer data needs a source (who/how measured, or the datasheet).'))
             return
-        if name in self.library and QMessageBox.question(self, 'Replace panel?', f'Your library already has "{name}". Replace its dimensions?',
+        if name in self.library and QMessageBox.question(self, T('Replace panel?'), T('Your library already has "{0}". Replace its dimensions?', name),
                                                          QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
         self.accept()
@@ -1802,7 +1897,7 @@ class AddTemplateDialog(QDialog):
     def get_template_data(self):
         p = self.ports_spin.value(); t = self.ts_spin.value()
         return self.name_edit.text().strip(), {
-            'ports': p, 'rows': self.rows_spin.value(), 'category': self.cat_combo.currentText(),
+            'ports': p, 'rows': self.rows_spin.value(), 'category': self.cat_combo.currentData(),
             'label_width': self.w_spin.value(), 'label_height': self.h_spin.value(),
             'spacing': t/p if p>0 else 8.5, 'total_length': round(t + self.g_spin.value() + self.m_spin.value() + self.r_spin.value(), 3),
             'center_gap': self.g_spin.value(), 'side_margin': self.m_spin.value(), 'right_margin': self.r_spin.value(),
@@ -1816,7 +1911,7 @@ class FineTuneDialog(QDialog):
         super().__init__(parent)
         self.jack_x, self.total = jack_x, total
         r_val = m_val if right_margin is None else right_margin
-        self.setWindowTitle('Fine-Tune Physical Dimensions')
+        self.setWindowTitle(T('Fine-Tune Physical Dimensions'))
         outer, layout = scroll_body(self)
         self.sketch_widget = ParameterSketchWidget(g_val)
         layout.addWidget(self.sketch_widget)
@@ -1827,27 +1922,26 @@ class FineTuneDialog(QDialog):
         self.p_spin = QDoubleSpinBox(); self.p_spin.setRange(2.0, 200.0); self.p_spin.setValue(p_val)
         self.g_spin = QDoubleSpinBox(); self.g_spin.setRange(0.0, 100.0); self.g_spin.setValue(g_val)
         self.m_spin = QDoubleSpinBox(); self.m_spin.setRange(-100.0, 200.0); self.m_spin.setValue(m_val)
-        self.m_spin.setToolTip(MARGIN_TIP)
+        self.m_spin.setToolTip(T(MARGIN_TIP))
         self.r_spin = QDoubleSpinBox(); self.r_spin.setRange(-100.0, 200.0); self.r_spin.setValue(r_val)
-        self.r_spin.setToolTip(MARGIN_TIP); link_margins(self.m_spin, self.r_spin)
+        self.r_spin.setToolTip(T(MARGIN_TIP)); link_margins(self.m_spin, self.r_spin)
         if jack_x:                                     # positions come from the manufacturer's list, not from a pitch
             for s in (self.p_spin, self.g_spin, self.m_spin, self.r_spin):
-                s.setEnabled(False); s.setToolTip('This panel has its own position for every jack (irregular spacing),\n'
-                                                  'so pitch, gap and margins are fixed. Label width and height can be changed.')
+                s.setEnabled(False); s.setToolTip(T('This panel has its own position for every jack (irregular spacing),\nso pitch, gap and margins are fixed. Label width and height can be changed.'))
         self.g_spin.valueChanged.connect(lambda val: self.sketch_widget.set_center_gap(val))
 
-        form.addRow('Label Width:', self.w_spin); form.addRow('Label Height:', self.h_spin)
-        form.addRow('Jack Pitch:', self.p_spin); form.addRow('Center Gap:', self.g_spin)
-        form.addRow('Left Margin (before J01):', self.m_spin); form.addRow('Right Margin:', self.r_spin)
+        form.addRow(T('Label Width:'), self.w_spin); form.addRow(T('Label Height:'), self.h_spin)
+        form.addRow(T('Jack Pitch:'), self.p_spin); form.addRow(T('Center Gap:'), self.g_spin)
+        form.addRow(T('Left Margin (before J01):'), self.m_spin); form.addRow(T('Right Margin:'), self.r_spin)
         self.conf_combo = QComboBox()
         for lvl in ('measured', 'estimated'):
             self.conf_combo.addItem(conf_label(lvl), lvl)
         self.orig_conf = confidence
         self.conf_combo.setCurrentIndex(0 if confidence in TRUSTED_LEVELS else 1)
-        self.src_edit = QLineEdit(source); self.src_edit.setPlaceholderText('Who measured, how, when')
-        self.chk_lib = QCheckBox('Also update this custom template in the library'); self.chk_lib.setEnabled(can_save_library)
-        if not can_save_library: self.chk_lib.setToolTip('Factory templates are protected; changes apply to this bay only.')
-        form.addRow('Data confidence:', self.conf_combo); form.addRow('Source / notes:', self.src_edit); form.addRow('', self.chk_lib)
+        self.src_edit = QLineEdit(source); self.src_edit.setCursorPosition(0); self.src_edit.setToolTip(source); self.src_edit.setPlaceholderText(T('Who measured, how, when'))
+        self.chk_lib = QCheckBox(T('Also update this custom template in the library')); self.chk_lib.setEnabled(can_save_library)
+        if not can_save_library: self.chk_lib.setToolTip(T('Factory templates are protected; changes apply to this bay only.'))
+        form.addRow(T('Data confidence:'), self.conf_combo); form.addRow(T('Source / notes:'), self.src_edit); form.addRow('', self.chk_lib)
         self._orig = (w_val, h_val, p_val, g_val, m_val, r_val)
         self._spins = (self.w_spin, self.h_spin, self.p_spin, self.g_spin, self.m_spin, self.r_spin)
         for sp, v in zip(self._spins, self._orig): sp.setDecimals(3); sp.setValue(v)
@@ -1875,16 +1969,14 @@ class FineTuneDialog(QDialog):
         if self.jack_x:
             lim = min(b - a for a, b in zip(self.jack_x, self.jack_x[1:]))
             if w > lim + 0.005:
-                QMessageBox.warning(self, 'Labels overlap', f'The closest jacks are {lim:.2f} mm apart. '
-                                    f'Make the label width at most {lim:.2f} mm.')
+                QMessageBox.warning(self, T('Labels overlap'), T('The closest jacks are {0:.2f} mm apart. Make the label width at most {1:.2f} mm.', lim, lim))
                 return
             return super().accept()
         m = min(m, self.right_value())
         over = edge_overhang(p, w, m)
         if over > 0.005:
-            QMessageBox.warning(self, 'End labels off the strip',
-                f'With side margin {m:g} mm the first and last labels stick out {over:.2f} mm past the strip ends.\n'
-                f'Make the label width at most {max(2.0, p + 2 * m):.2f} mm, or increase the side margin.')
+            QMessageBox.warning(self, T('End labels off the strip'),
+                T('With side margin {0:g} mm the first and last labels stick out {1:.2f} mm past the strip ends.\nMake the label width at most {2:.2f} mm, or increase the side margin.', m, over, max(2.0, p + 2 * m)))
             return
         super().accept()
 
@@ -1933,6 +2025,7 @@ class PatchPanelCanvas(QWidget):
                 setattr(self, f'{R}_l{L}_it', [False]*96)
             for k, _, _ in WIRING: setattr(self, f'{R}_w_{k}', ['']*96)       # wiring schedule, never printed on the strips
 
+        self.setLayoutDirection(Qt.LeftToRight)                   # a panel is never mirrored: J01 is always on the left
         self.zoom = 1.0; self.setMouseTracking(True)
         self.hit = {k: {} for k in SEL_KEYS}; self.sel = {k: set() for k in SEL_KEYS}
         for k in SEL_KEYS:                              # named aliases (same objects) used across the app
@@ -2039,9 +2132,9 @@ class PatchPanelCanvas(QWidget):
         w, h = self.width() / self.zoom, self.height() / self.zoom
 
         # background: soft gradient + dot grid (CAD feel)
-        bg = QLinearGradient(0, 0, 0, h); bg.setColorAt(0, QColor('#141820')); bg.setColorAt(1, QColor('#0D1015'))
+        bg = QLinearGradient(0, 0, 0, h); bg.setColorAt(0, QColor(C('#141820'))); bg.setColorAt(1, QColor(C('#0D1015')))
         painter.fillRect(QRectF(0, 0, w, h), bg)
-        painter.setPen(QPen(QColor(255, 255, 255, 14), 1.2))
+        painter.setPen(QPen(QColor(0, 0, 0, 26) if THEME == 'light' else QColor(255, 255, 255, 14), 1.2))
         for gx in range(14, int(w), 22):
             for gy in range(14, int(h), 22): painter.drawPoint(gx, gy)
 
@@ -2055,11 +2148,11 @@ class PatchPanelCanvas(QWidget):
         panel = QRectF(p_x, p_y, 482.6 * scale, panel_h)
 
         # caption above the panel
-        cap = QFont(UI_FONT); cap.setPixelSize(10); cap.setBold(True); cap.setLetterSpacing(QFont.AbsoluteSpacing, 1.2)
-        painter.setFont(cap); painter.setPen(QColor('#5D6A82'))
-        painter.drawText(QRectF(p_x, p_y - 26, panel.width(), 16), Qt.AlignLeft | Qt.AlignVCenter, f'FRONT VIEW  ·  {self.bay_id}')
+        cap = QFont(UI_FONT); cap.setPixelSize(10); cap.setBold(True); cap.setLetterSpacing(QFont.AbsoluteSpacing, 0 if LANG == 'ar' else 1.2)      # spacing would break joined letters
+        painter.setFont(cap); painter.setPen(QColor(C('#5D6A82')))
+        painter.drawText(QRectF(p_x, p_y - 26, panel.width(), 16), Qt.AlignLeft | Qt.AlignVCenter, T('FRONT VIEW  ·  {0}', self.bay_id))
         painter.drawText(QRectF(p_x, p_y - 26, panel.width(), 16), Qt.AlignRight | Qt.AlignVCenter,
-                         f'{self.category.upper()}  ·  {self.rows_count}×{self.ports_count}')
+                         f'{T(self.category).upper()}  ·  \u2066{self.rows_count}×{self.ports_count}\u2069')
 
         # soft drop shadow
         painter.setPen(Qt.NoPen)
@@ -2153,23 +2246,23 @@ class PatchPanelCanvas(QWidget):
                         painter.setPen(QPen(QColor('#EF4444'), 1.6, Qt.DashLine)); painter.drawRect(rr)
 
         # dimension read-out under the panel
-        info = QFont(UI_FONT); info.setPixelSize(11); painter.setFont(info); painter.setPen(QColor('#6B7894'))
+        info = QFont(UI_FONT); info.setPixelSize(11); painter.setFont(info); painter.setPen(QColor(C('#6B7894')))
         if self.jack_x:
             gaps = sorted({round(b - a, 1) for a, b in zip(self.jack_x, self.jack_x[1:])})
-            pitch = 'Jack distances ' + ' / '.join(f'{v:g}' for v in gaps[:6]) + ' mm'
-            ends = f'First jack {self.jack_x[0]:g} mm, last jack {s_w_mm - self.jack_x[-1]:.4g} mm from the strip ends'
+            pitch = T('Jack distances {0} mm', ' / '.join(f'{v:g}' for v in gaps[:6]))
+            ends = T('First jack {0:g} mm, last jack {1:.4g} mm from the strip ends', self.jack_x[0], s_w_mm - self.jack_x[-1])
         else:
-            pitch = f'Pitch {self.spacing:.2f} mm'
-            ends = (f'Side margin {self.side_margin:g} mm' if abs(self.side_margin - self.right_margin) < 0.005
-                    else f'Left margin {self.side_margin:g} mm   ·   Right margin {self.right_margin:g} mm')
-        txt = (f'Strip {s_w_mm:.1f} mm   ·   {pitch}   ·   Label {self.label_width:g} × {self.label_height:g} mm'
-               + (f'   ·   Centre gap {self.center_gap:g} mm' if self.center_gap > 0 and not self.jack_x else '')
+            pitch = T('Pitch {0:.2f} mm', self.spacing)
+            ends = (T('Side margin {0:g} mm', self.side_margin) if abs(self.side_margin - self.right_margin) < 0.005
+                    else T('Left margin {0:g} mm   ·   Right margin {1:g} mm', self.side_margin, self.right_margin))
+        txt = (T('Strip {0:.1f} mm', s_w_mm) + f'   ·   {pitch}   ·   ' + T('Label {0:g} × {1:g} mm', self.label_width, self.label_height)
+               + ('   ·   ' + T('Centre gap {0:g} mm', self.center_gap) if self.center_gap > 0 and not self.jack_x else '')
                + f'   ·   {ends}')
         painter.drawText(QRectF(p_x, panel.bottom() + 12, panel.width(), 18), Qt.AlignLeft | Qt.AlignVCenter, txt)
         if s_w_mm > 450:
-            painter.setPen(QColor('#F59E0B'))
+            painter.setPen(QColor(C('#F59E0B')))
             painter.drawText(QRectF(p_x, panel.bottom() + 12, panel.width(), 18), Qt.AlignRight | Qt.AlignVCenter,
-                             '⚠ strip wider than 450 mm rack opening')
+                             T('⚠ strip wider than 450 mm rack opening'))
         painter.end()
 
     def panel_top(self):
@@ -2193,7 +2286,7 @@ class PatchPanelCanvas(QWidget):
                 key, i = hit; R = key[0].upper(); L = key[1]
                 t = getattr(self, f'{R}_l{L}_txt')[i]; sp = getattr(self, f'{R}_l{L}_sp')[i]
                 rng = f'J{i+1:02d}' + (f'–J{i+sp:02d}' if sp > 1 else '')
-                QToolTip.showText(event.globalPosition().toPoint(), f'Row {R} · Line {L} · {rng}\n{t or "(empty)"}', self)
+                QToolTip.showText(event.globalPosition().toPoint(), T('Row {0} · Line {1} · {2}\n{3}', R, L, rng, t or T("(empty)")), self)
             else:
                 QToolTip.hideText()
 
@@ -2225,9 +2318,9 @@ class ZoomArea(QScrollArea):
     LEVELS = (100, 125, 150, 200, 250, 300, 400)
 
     def __init__(self, canvas):
-        super().__init__(); self.canvas = canvas
+        super().__init__(); self.canvas = canvas; self.setLayoutDirection(Qt.LeftToRight)
         self.setObjectName('ZoomArea'); self.setFrameShape(QFrame.NoFrame); self.setMinimumHeight(350)
-        self.setStyleSheet('QScrollArea#ZoomArea { border: none; padding: 0; background: #0D1015; }'); self.setWidget(canvas); self.fit()
+        self.setStyleSheet('QScrollArea#ZoomArea { border: none; padding: 0; background: ' + C('#0D1015') + '; }'); self.setWidget(canvas); self.fit()
 
     def fit(self):
         c, v = self.canvas, self.viewport().size(); z = c.zoom
@@ -2269,41 +2362,60 @@ class ZoomArea(QScrollArea):
         else: super().wheelEvent(e)
 
 class FindPanelDialog(QDialog):
-    """🔎 Find a panel model by product code ("48-4741") or by words ("bantam 2x48")."""
+    """🔎 Find a panel model by type (V, A, N …), product code ("48-4741") or words ("bantam 2x48", "V 2x32")."""
     def __init__(self, library, parent=None):
         super().__init__(parent)
-        self.library = library; self.result_item = None
-        self.setWindowTitle('Find panel'); self.resize(720, 460)
+        self.library = library; self.result_item = None; self.kind = ''
+        self.setWindowTitle(T('Find panel')); self.resize(780, 520)
         v = QVBoxLayout(self); v.setContentsMargins(16, 16, 16, 16); v.setSpacing(10)
         self.edit = QLineEdit(); self.edit.setClearButtonEnabled(True)
-        self.edit.setPlaceholderText('Product code (48-4741, AV-C224E1) or words (bantam 2x48, rj45, tailboard)')
+        self.edit.setPlaceholderText(T('Product code (48-4741), words (bantam 2x48) or type and words (V 2x32, N rj45)'))
         self.edit.textChanged.connect(self.refresh); self.edit.installEventFilter(self); v.addWidget(self.edit)
-        self.list = QListWidget(); self.list.itemDoubleClicked.connect(lambda _: self.accept()); v.addWidget(self.list, 1)
+        row = QHBoxLayout(); row.setSpacing(6); self.kinds = {}
+        all_types = [panel_types(n, t) for n, t in library.items()]
+        for k in ('', *PANEL_TYPES):
+            n = sum(k in x for x in all_types)
+            if k and not n: continue                                              # no Power panel yet: no button
+            b = QPushButton(f'{k} · {T(PANEL_TYPES[k][0])}  {n}' if k else f"{T('All')}  {n}"); b.setCheckable(True); b.setAutoDefault(False)
+            b.setStyleSheet(f"QPushButton {{ padding: 5px 8px; min-width: 0px; }} QPushButton:checked {{ background: {PANEL_TYPES[k][1] if k else '#475569'}; color: #FFFFFF; }}")
+            b.clicked.connect(lambda _, k=k: self.set_kind(k)); row.addWidget(b); self.kinds[k] = b
+        row.addStretch(1); v.addLayout(row)
+        self.list = QListWidget(); self.list.setIconSize(QSize(38, 16)); self.list.itemDoubleClicked.connect(lambda _: self.accept()); v.addWidget(self.list, 1)
         self.info = QLabel(); self.info.setObjectName('CardHint'); self.info.setWordWrap(True); v.addWidget(self.info)
         btns = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        self.b_ok = btns.button(QDialogButtonBox.Ok); self.b_ok.setText('Use this panel'); self.b_ok.setObjectName('Primary')
+        self.b_ok = btns.button(QDialogButtonBox.Ok); self.b_ok.setText(T('Use this panel')); self.b_ok.setObjectName('Primary')
         btns.accepted.connect(self.accept); btns.rejected.connect(self.reject); v.addWidget(btns)
         self.list.currentRowChanged.connect(self.show_info)
         self.refresh(''); self.edit.setFocus()
 
+    def set_kind(self, k):
+        self.kind = k; text = split_type(self.edit.text())[1]                     # a button replaces a typed letter
+        if text != self.edit.text(): self.edit.setText(text)
+        else: self.refresh(text)
+        self.edit.setFocus()
+
     def refresh(self, text):
-        self.found = find_panels(text, self.library)
+        active = split_type(text)[0] or self.kind
+        for k, b in self.kinds.items(): b.setChecked(k == active)
+        self.found = find_panels(text, self.library, max(60, len(self.library)), self.kind)
         self.list.clear()
         for n, code, rows in self.found:
             lvl = template_confidence(self.library[n])
-            it = QListWidgetItem((f'{code}   →   ' if code else '') + n + (f'   ·   {rows} row' + ('s' if rows > 1 else '') if rows else ''))
-            it.setIcon(QIcon(color_swatch(conf_color(lvl), 10))); it.setToolTip(conf_label(lvl)); self.list.addItem(it)
+            it = QListWidgetItem((f'{code}   →   ' if code else '') + n + (T('   ·   rows: {0}', rows) if rows else ''))
+            it.setIcon(type_icon(panel_types(n, self.library[n]), conf_color(lvl))); it.setToolTip(conf_label(lvl)); self.list.addItem(it)
         self.b_ok.setEnabled(bool(self.found))
         if self.found: self.list.setCurrentRow(0)
-        else: self.info.setText('No panel found. Try fewer words, or measure the panel and add it with ➕ Add panel.')
+        elif active == 'P' and 'P' not in self.kinds:
+            self.info.setText(T('There are no power panels yet. Measure yours and add it with ➕ Add panel, category Power.'))
+        else: self.info.setText(T('No panel found. Try fewer words, or measure the panel and add it with ➕ Add panel.'))
 
     def show_info(self, i):
         if not 0 <= i < len(self.found): return
         n, code, rows = self.found[i]; t = self.library[n]
         twin = {m for m, c, _ in self.found if code and c == code} - {n}
-        msg = f"{conf_label(template_confidence(t))}  ·  strip {t.get('total_length', 0):g} × {t.get('label_height', 0):g} mm"
-        if rows and rows > len(ROWS): msg += f'\nThis product has {rows} rows; a bay holds {len(ROWS)}. Use a second bay for the others.'
-        if twin: msg += '\nThe dealer lists more than one strip template for this product. Compare a test strip with the panel.'
+        msg = conf_label(template_confidence(t)) + '  ·  ' + T('strip {0:g} × {1:g} mm', t.get('total_length', 0), t.get('label_height', 0))
+        if rows and rows > len(ROWS): msg += '\n' + T('This product has {0} rows; a bay holds {1}. Use a second bay for the others.', rows, len(ROWS))
+        if twin: msg += '\n' + T('The dealer lists more than one strip template for this product. Compare a test strip with the panel.')
         self.info.setText(msg)
 
     def eventFilter(self, obj, e):
@@ -2369,27 +2481,27 @@ class WiringDialog(QDialog):
     def __init__(self, win):
         super().__init__(win); self.win = win; self.canvases = [t.canvas for t in win.bays]
         self.data = {(b, R, k): list(getattr(c, f'{R}_w_{k}')) for b, c in enumerate(self.canvases) for R in ROWS for k, _, _ in WIRING}
-        self.setWindowTitle('Wiring schedule'); v = QVBoxLayout(self); v.setContentsMargins(16, 14, 16, 14); v.setSpacing(10)
+        self.setWindowTitle(T('Wiring schedule')); v = QVBoxLayout(self); v.setContentsMargins(16, 14, 16, 14); v.setSpacing(10)
         top = QHBoxLayout(); top.setSpacing(10)
-        self.cmb = QComboBox(); self.cmb.addItems(['All bays'] + [c.bay_id for c in self.canvases]); self.cmb.setCurrentIndex(win.tw.currentIndex() + 1)
+        self.cmb = QComboBox(); self.cmb.addItems([T('All bays')] + [c.bay_id for c in self.canvases]); self.cmb.setCurrentIndex(win.tw.currentIndex() + 1)
         self.cmb.currentIndexChanged.connect(self.fill)
-        self.chk_dir = QCheckBox('Row A = sources, row B = destinations'); self.chk_dir.setChecked(True); self.chk_dir.toggled.connect(self.fill)
-        self.chk_dir.setToolTip('For panels with two strips. Clear it if this panel is wired the other way round or without a fixed direction.')
-        self.pre = QLineEdit('C'); self.pre.setMaximumWidth(70); self.pre.setToolTip('Text before the number, for example V or DSNG-A')
+        self.chk_dir = QCheckBox(T('Row A = sources, row B = destinations')); self.chk_dir.setChecked(True); self.chk_dir.toggled.connect(self.fill)
+        self.chk_dir.setToolTip(T('For panels with two strips. Clear it if this panel is wired the other way round or without a fixed direction.'))
+        self.pre = QLineEdit('C'); self.pre.setMaximumWidth(70); self.pre.setToolTip(T('Text before the number, for example V or DSNG-A'))
         self.start = QSpinBox(); self.start.setRange(0, 99999); self.start.setValue(1)
-        b_num = QPushButton('Number cables'); b_num.setToolTip('Gives the next free numbers to jacks without a cable number: the selected rows, or all rows shown')
+        b_num = QPushButton(T('Number cables')); b_num.setToolTip(T('Gives the next free numbers to jacks without a cable number: the selected rows, or all rows shown'))
         b_num.clicked.connect(self.number)
         top.addWidget(self.cmb); top.addWidget(self.chk_dir); top.addStretch()
-        for w in (QLabel('Cable prefix'), self.pre, QLabel('from'), self.start, b_num): top.addWidget(w)
+        for w in (QLabel(T('Cable prefix')), self.pre, QLabel(T('from')), self.start, b_num): top.addWidget(w)
         v.addLayout(top)
-        self.tb = QTableWidget(0, len(self.COLS)); self.tb.setHorizontalHeaderLabels(self.COLS); self.tb.verticalHeader().hide(); self.tb.setAlternatingRowColors(False)
+        self.tb = QTableWidget(0, len(self.COLS)); self.tb.setHorizontalHeaderLabels([T(c) for c in self.COLS]); self.tb.verticalHeader().hide(); self.tb.setAlternatingRowColors(False)
         for i, w in enumerate((110, 130, 130, 95, 110, 110, 220, 200, 110)): self.tb.setColumnWidth(i, w)
         self.tb.horizontalHeader().setSectionResizeMode(7, QHeaderView.Stretch); self.tb.itemChanged.connect(self.changed); self.tb.installEventFilter(self); v.addWidget(self.tb, 1)
         self.info = QLabel(); self.info.setObjectName('CardHint'); self.info.setWordWrap(True); v.addWidget(self.info)
-        self.chk_used = QCheckBox('Excel: only jacks with a label, cable number or device'); self.chk_used.setChecked(True)
-        bt = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel); bt.button(QDialogButtonBox.Ok).setText('Keep in project'); bt.button(QDialogButtonBox.Ok).setObjectName('Primary')
+        self.chk_used = QCheckBox(T('Excel: only jacks with a label, cable number or device')); self.chk_used.setChecked(True)
+        bt = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel); bt.button(QDialogButtonBox.Ok).setText(T('Keep in project')); bt.button(QDialogButtonBox.Ok).setObjectName('Primary')
         for b in bt.buttons(): b.setAutoDefault(False)
-        b_num.setAutoDefault(False); b_x = QPushButton('📊  Export Excel…'); b_x.setAutoDefault(False); b_x.clicked.connect(self.export)
+        b_num.setAutoDefault(False); b_x = QPushButton(T('📊  Export Excel…')); b_x.setAutoDefault(False); b_x.clicked.connect(self.export)
         bt.accepted.connect(self.accept); bt.rejected.connect(self.reject)
         low = QHBoxLayout(); low.addWidget(self.chk_used); low.addStretch(); low.addWidget(b_x); low.addWidget(bt); v.addLayout(low)
         room = (win.screen() or QApplication.primaryScreen()).availableGeometry(); self.resize(min(1240, room.width() - 40), min(760, room.height() - 60)); self.fill()
@@ -2403,8 +2515,8 @@ class WiringDialog(QDialog):
         self.tb.blockSignals(True); self.tb.setUpdatesEnabled(False); self.tb.setRowCount(len(self.shown))
         for y, d in enumerate(self.shown):
             for x, name in enumerate(self.COLS):
-                it = QTableWidgetItem(str(d[name]))
-                if name not in field: it.setFlags(it.flags() & ~Qt.ItemIsEditable); it.setForeground(QColor('#8E99AD'))
+                it = QTableWidgetItem(T(d[name]) if name == 'Direction' and d[name] else str(d[name]))
+                if name not in field: it.setFlags(it.flags() & ~Qt.ItemIsEditable); it.setForeground(QColor(C('#8E99AD')))
                 self.tb.setItem(y, x, it)
         self.tb.setUpdatesEnabled(True); self.tb.blockSignals(False); self.note()
 
@@ -2413,8 +2525,8 @@ class WiringDialog(QDialog):
         for d in self.rows(True):
             if d['Cable no.']: seen.setdefault(d['Cable no.'].casefold(), []).append(d)
         twice = [v for v in seen.values() if len(v) > 1]
-        msg = f'{len(self.shown)} jacks  ·  {len(seen)} cable numbers in the project  ·  Ctrl+C / Ctrl+V copy and paste cells, also with Excel  ·  Delete clears cells'
-        if twice: msg += f"\n⚠ {len(twice)} cable number(s) used more than once: " + ', '.join(f"{v[0]['Cable no.']} ({', '.join(d['Jack'] for d in v[:3])}{'…' if len(v) > 3 else ''})" for v in twice[:4]) + ('…' if len(twice) > 4 else '')
+        msg = T('{0} jacks  ·  {1} cable numbers in the project  ·  Ctrl+C / Ctrl+V copy and paste cells, also with Excel  ·  Delete clears cells', len(self.shown), len(seen))
+        if twice: msg += '\n' + T('⚠ {0} cable number(s) used more than once: ', len(twice)) + ', '.join(f"{v[0]['Cable no.']} ({', '.join(d['Jack'] for d in v[:3])}{'…' if len(v) > 3 else ''})" for v in twice[:4]) + ('…' if len(twice) > 4 else '')
         self.info.setText(msg)
 
     def changed(self, it):
@@ -2454,11 +2566,11 @@ class WiringDialog(QDialog):
 
     def export(self):
         rows = [d for d in self.rows() if not self.chk_used.isChecked() or any(d[k].strip() for k in ('Group', 'Label', 'Cable no.', 'Device / connector'))]
-        if not rows: QMessageBox.information(self, 'Nothing to export', 'No jack has a label, a cable number or a device.'); return
-        fp, _ = QFileDialog.getSaveFileName(self, 'Export wiring schedule', 'JackStrip_Wiring.xlsx', 'Excel Files (*.xlsx)')
+        if not rows: QMessageBox.information(self, T('Nothing to export'), T('No jack has a label, a cable number or a device.')); return
+        fp, _ = QFileDialog.getSaveFileName(self, T('Export wiring schedule'), 'JackStrip_Wiring.xlsx', 'Excel Files (*.xlsx)')
         if not fp: return
-        try: write_wiring(fp, rows, get_paper()); QMessageBox.information(self, 'Exported', f'{len(rows)} jacks written to\n{fp}')
-        except Exception as e: QMessageBox.critical(self, 'Error', f'{e}\n\nIf the file is open in Excel, close it and try again.')
+        try: write_wiring(fp, rows, get_paper()); QMessageBox.information(self, T('Exported'), T('{0} jacks written to\n{1}', len(rows), fp))
+        except Exception as e: QMessageBox.critical(self, T('Error'), T('{0}\n\nIf the file is open in Excel, close it and try again.', e))
 
     def store(self):
         for (b, R, k), lst in self.data.items(): setattr(self.canvases[b], f'{R}_w_{k}', list(lst))
@@ -2472,20 +2584,20 @@ class FillDialog(QDialog):
     """🔢 Fill labels with a numbered series or from a list with one name per line."""
     def __init__(self, targets, parent=None):
         super().__init__(parent); self.targets = targets; n = len(targets)
-        self.setWindowTitle(f'Fill labels ({n})'); v = QVBoxLayout(self); v.setContentsMargins(16, 14, 16, 14); v.setSpacing(10)
-        k, i = targets[0]; where = f'Row {k[0].upper()} · Line {k[1]} · from J{i + 1:02d}'
-        cap = QLabel(f'{n} label(s): {where}. Select several labels first to fill only those.'); cap.setObjectName('CardHint'); cap.setWordWrap(True); v.addWidget(cap)
-        self.r_num, self.r_list = QRadioButton('Numbered series'), QRadioButton('From a list'); self.r_num.setChecked(True)
+        self.setWindowTitle(T('Fill labels ({0})', n)); v = QVBoxLayout(self); v.setContentsMargins(16, 14, 16, 14); v.setSpacing(10)
+        k, i = targets[0]; where = T('Row {0} · Line {1} · from J{2:02d}', k[0].upper(), k[1], i + 1)
+        cap = QLabel(T('{0} label(s): {1}. Select several labels first to fill only those.', n, where)); cap.setObjectName('CardHint'); cap.setWordWrap(True); v.addWidget(cap)
+        self.r_num, self.r_list = QRadioButton(T('Numbered series')), QRadioButton(T('From a list')); self.r_num.setChecked(True)
         f = QFormLayout(); f.setHorizontalSpacing(14); f.setVerticalSpacing(8)
-        self.pat = QLineEdit('CAM #'); self.pat.setToolTip('# is the number, ## is 01, 02 …')
+        self.pat = QLineEdit('CAM #'); self.pat.setToolTip(T('# is the number, ## is 01, 02 …'))
         self.start, self.step, self.rep, self.count = QSpinBox(), QSpinBox(), QSpinBox(), QSpinBox()
         self.start.setRange(0, 9999); self.start.setValue(1); self.step.setRange(-99, 99); self.step.setValue(1)
-        self.rep.setRange(1, 96); self.rep.setToolTip('2 = every number on two labels, for L / R pairs'); self.count.setRange(1, n); self.count.setValue(n)
-        for t, w in (('Text  (# = number)', self.pat), ('First number', self.start), ('Step', self.step), ('Labels per number', self.rep), ('How many labels', self.count)): f.addRow(t, w)
-        self.lst = QPlainTextEdit(); self.lst.setPlaceholderText('One name per line. An Excel column can be pasted here.'); self.lst.setMinimumHeight(110)
+        self.rep.setRange(1, 96); self.rep.setToolTip(T('2 = every number on two labels, for L / R pairs')); self.count.setRange(1, n); self.count.setValue(n)
+        for t, w in ((T('Text  (# = number)'), self.pat), (T('First number'), self.start), (T('Step'), self.step), (T('Labels per number'), self.rep), (T('How many labels'), self.count)): f.addRow(t, w)
+        self.lst = QPlainTextEdit(); self.lst.setPlaceholderText(T('One name per line. An Excel column can be pasted here.')); self.lst.setMinimumHeight(110)
         v.addWidget(self.r_num); v.addLayout(f); v.addWidget(self.r_list); v.addWidget(self.lst, 1)
         self.prev = QLabel(); self.prev.setWordWrap(True); v.addWidget(self.prev)
-        bt = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel); self.b_ok = bt.button(QDialogButtonBox.Ok); self.b_ok.setText('Fill'); self.b_ok.setObjectName('Primary')
+        bt = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel); self.b_ok = bt.button(QDialogButtonBox.Ok); self.b_ok.setText(T('Fill')); self.b_ok.setObjectName('Primary')
         bt.accepted.connect(self.accept); bt.rejected.connect(self.reject); v.addWidget(bt)
         self.pat.textChanged.connect(lambda _: self.r_num.setChecked(True)); self.lst.textChanged.connect(lambda: self.r_list.setChecked(True))
         for sig in (self.pat.textChanged, self.start.valueChanged, self.step.valueChanged, self.rep.valueChanged, self.count.valueChanged, self.lst.textChanged, self.r_num.toggled): sig.connect(self.show_preview)
@@ -2499,7 +2611,7 @@ class FillDialog(QDialog):
 
     def show_preview(self, *_):
         t = self.texts(); extra = len(self.lst.toPlainText().rstrip('\n').split('\n')) - len(t) if self.r_list.isChecked() and t else 0
-        self.prev.setText('Preview:  ' + ('  |  '.join(t[:5]) + (f'  …  {t[-1]}' if len(t) > 5 else '') if t else 'nothing to fill') + (f'\n⚠ {extra} name(s) do not fit' if extra > 0 else ''))
+        self.prev.setText(T('Preview:  ') + ('  |  '.join(t[:5]) + (f'  …  {t[-1]}' if len(t) > 5 else '') if t else T('nothing to fill')) + (T('\n⚠ {0} name(s) do not fit', extra) if extra > 0 else ''))
         self.b_ok.setEnabled(bool(t))
 
 class SingleBayTab(QWidget):
@@ -2515,34 +2627,34 @@ class SingleBayTab(QWidget):
         tg = QFrame(); tg.setObjectName('Card')
         tl = QHBoxLayout(tg); tl.setContentsMargins(14, 10, 14, 12); tl.setSpacing(14)
 
-        self.cmb_line = QComboBox(); self.cmb_line.addItems(["Line 1 (Group)", "Line 2 (Port)"])
-        self.cmb_line.setToolTip('Shows which line of the selected label is being edited')
+        self.cmb_line = QComboBox(); self.cmb_line.addItems([T('Line 1 (Group)'), T('Line 2 (Port)')])
+        self.cmb_line.setToolTip(T('Shows which line of the selected label is being edited'))
         self.cmb_line.currentIndexChanged.connect(self.sync_toolbar)
-        self.f_cb = QFontComboBox(); self.f_cb.setMinimumWidth(110); self.f_cb.setMaximumWidth(190); self.f_cb.currentFontChanged.connect(self.app_fnt)
-        self.s_sp = QSpinBox(); self.s_sp.setRange(0, 72); self.s_sp.setSpecialValueText("Auto"); self.s_sp.setSuffix(' pt')
-        self.s_sp.setToolTip('Font size (Auto = fit to label)'); self.s_sp.valueChanged.connect(self.app_sz)
+        self.f_cb = QFontComboBox(); self.f_cb.setMinimumWidth(110); self.f_cb.setMaximumWidth(190); self.f_cb.currentFontChanged.connect(self.app_fnt); self.f_cb.lineEdit().setCursorPosition(0)   # a long name shows its beginning
+        self.s_sp = QSpinBox(); self.s_sp.setRange(0, 72); self.s_sp.setSpecialValueText(T('Auto')); self.s_sp.setSuffix(' pt')
+        self.s_sp.setToolTip(T('Font size (Auto = fit to label)')); self.s_sp.valueChanged.connect(self.app_sz)
 
         self.b_b = QPushButton("B"); self.b_b.setObjectName('Square'); f_b = QFont(UI_FONT, 10); f_b.setBold(True); self.b_b.setFont(f_b)
-        self.b_b.setCheckable(True); self.b_b.setToolTip('Bold'); self.b_b.clicked.connect(self.app_b)
+        self.b_b.setCheckable(True); self.b_b.setToolTip(T('Bold')); self.b_b.clicked.connect(self.app_b)
         self.b_i = QPushButton("I"); self.b_i.setObjectName('Square'); f_i = QFont('Georgia', 10); f_i.setItalic(True); self.b_i.setFont(f_i)
-        self.b_i.setCheckable(True); self.b_i.setToolTip('Italic'); self.b_i.clicked.connect(self.app_i)
+        self.b_i.setCheckable(True); self.b_i.setToolTip(T('Italic')); self.b_i.clicked.connect(self.app_i)
 
-        self.b_c = QPushButton("  Top colour"); self.b_c.setIcon(color_swatch('#1F497D')); self.b_c.clicked.connect(self.app_c)
-        self.c_md = QComboBox(); self.c_md.addItems(["2 Lines", "1 Line"]); self.c_md.currentIndexChanged.connect(self.app_md)
-        self.b_fill = QPushButton("🔢  Fill"); self.b_fill.setToolTip('Number labels (CAM 1, CAM 2 …) or fill them from a list  (Ctrl+L)'); self.b_fill.clicked.connect(self.fill)
-        self.b_m = QPushButton("🔗  Merge"); self.b_m.setToolTip('Merge selected adjacent labels (Ctrl+M)'); self.b_m.clicked.connect(self.mrg)
-        self.b_sp = QPushButton("✂  Split"); self.b_sp.setToolTip('Split merged label (Ctrl+Shift+M)'); self.b_sp.clicked.connect(self.splt)
+        self.b_c = QPushButton(T('  Top colour')); self.b_c.setIcon(color_swatch('#1F497D')); self.b_c.clicked.connect(self.app_c)
+        self.c_md = QComboBox(); self.c_md.addItems([T('2 Lines'), T('1 Line')]); self.c_md.currentIndexChanged.connect(self.app_md)
+        self.b_fill = QPushButton(T('🔢  Fill')); self.b_fill.setToolTip(T('Number labels (CAM 1, CAM 2 …) or fill them from a list  (Ctrl+L)')); self.b_fill.clicked.connect(self.fill)
+        self.b_m = QPushButton(T('🔗  Merge')); self.b_m.setToolTip(T('Merge selected adjacent labels (Ctrl+M)')); self.b_m.clicked.connect(self.mrg)
+        self.b_sp = QPushButton(T('✂  Split')); self.b_sp.setToolTip(T('Split merged label (Ctrl+Shift+M)')); self.b_sp.clicked.connect(self.splt)
 
         self.cmb_mod = QComboBox(); self.cmb_mod.setMinimumWidth(150)
         self.combo_refresh(); self.cmb_mod.currentTextChanged.connect(lambda n: (self.mod_sel(n), self.edited.emit('')))
-        self.b_tune = QPushButton("⚙  Adjust"); self.b_tune.setToolTip('Fine-tune physical dimensions of this panel'); self.b_tune.clicked.connect(self.open_tune)
+        self.b_tune = QPushButton(T('⚙  Adjust')); self.b_tune.setToolTip(T('Fine-tune physical dimensions of this panel')); self.b_tune.clicked.connect(self.open_tune)
 
-        tl.addWidget(tool_group('Target', [self.cmb_line])); tl.addWidget(v_sep())
-        tl.addWidget(tool_group('Typography', [self.f_cb, self.s_sp, self.b_b, self.b_i], 4)); tl.addWidget(v_sep())
-        tl.addWidget(tool_group('Label', [self.b_c, self.c_md])); tl.addWidget(v_sep())
-        tl.addWidget(tool_group('Cells', [self.b_fill, self.b_m, self.b_sp]))
+        tl.addWidget(tool_group(T('Target'), [self.cmb_line])); tl.addWidget(v_sep())
+        tl.addWidget(tool_group(T('Typography'), [self.f_cb, self.s_sp, self.b_b, self.b_i], 4)); tl.addWidget(v_sep())
+        tl.addWidget(tool_group(T('Label'), [self.b_c, self.c_md])); tl.addWidget(v_sep())
+        tl.addWidget(tool_group(T('Cells'), [self.b_fill, self.b_m, self.b_sp]))
         tl.addStretch()
-        tl.addWidget(tool_group('Panel model', [self.cmb_mod, self.b_tune]))
+        tl.addWidget(tool_group(T('Panel model'), [self.cmb_mod, self.b_tune]))
         layout.addWidget(tg)
 
         # ── Canvas card ─────────────────────────────────────────
@@ -2550,12 +2662,12 @@ class SingleBayTab(QWidget):
         cl = QVBoxLayout(cc); cl.setContentsMargins(14, 10, 14, 14); cl.setSpacing(8)
         hdr = QHBoxLayout()
         self.lbl_view = QLabel(); self.lbl_view.setObjectName('CardTitle')
-        hint = QLabel('Enter: next label  ·  Shift + click: range  ·  Ctrl+A: whole row'); hint.setObjectName('CardHint')
-        self.b_find = QPushButton('🔎  Find panel'); self.b_find.setToolTip('Find a panel by product code or by words  (Ctrl+F)')
+        hint = QLabel(T('Enter: next label  ·  Shift + click: range  ·  Ctrl+A: whole row')); hint.setObjectName('CardHint')
+        self.b_find = QPushButton(T('🔎  Find panel')); self.b_find.setToolTip(T('Find a panel by product code or by words  (Ctrl+F)'))
         self.b_find.setCursor(Qt.PointingHandCursor); self.b_find.clicked.connect(self.open_find)
         hdr.addWidget(self.lbl_view); hdr.addSpacing(10); hdr.addWidget(self.b_find); hdr.addStretch(); hdr.addWidget(hint); self.lbl_hint = hint
         self.b_z = {}
-        for key, text, tip in (('out', '−', 'Zoom out  (Ctrl+-)'), ('fit', '100 %', 'Zoom: click for 100 %  (Ctrl+0).  Ctrl + mouse wheel zooms at the pointer'), ('in', '+', 'Zoom in  (Ctrl++)')):
+        for key, text, tip in (('out', '−', T('Zoom out  (Ctrl+-)')), ('fit', '100 %', T('Zoom: click for 100 %  (Ctrl+0).  Ctrl + mouse wheel zooms at the pointer')), ('in', '+', T('Zoom in  (Ctrl++)'))):
             b = QPushButton(text); b.setToolTip(tip); b.setCursor(Qt.PointingHandCursor); b.setFocusPolicy(Qt.NoFocus); self.b_z[key] = b
             if key == 'fit': b.setMinimumWidth(72)
             else: b.setObjectName('Square')
@@ -2574,12 +2686,12 @@ class SingleBayTab(QWidget):
         self.insp_grp = QFrame(); self.insp_grp.setObjectName('Card')
         i_ly = QHBoxLayout(self.insp_grp); i_ly.setContentsMargins(16, 12, 16, 12); i_ly.setSpacing(14)
         col = QVBoxLayout(); col.setSpacing(2)
-        cap = QLabel('LIVE TEXT EDITOR'); cap.setObjectName('GroupCaption')
-        self.lbl_port = QLabel("Nothing selected"); self.lbl_port.setObjectName('InspectorPort'); self.lbl_port.setFixedWidth(220)
+        cap = QLabel(T('LIVE TEXT EDITOR')); cap.setObjectName('GroupCaption')
+        self.lbl_port = QLabel(T('Nothing selected')); self.lbl_port.setObjectName('InspectorPort'); self.lbl_port.setFixedWidth(220)
         col.addWidget(cap); col.addWidget(self.lbl_port)
 
         self.edit_txt = QLineEdit(); self.edit_txt.setObjectName('InspectorEdit')
-        self.edit_txt.setPlaceholderText("Click any label on the panel to edit its text here…")
+        self.edit_txt.setPlaceholderText(T('Click any label on the panel to edit its text here…'))
         self.edit_txt.setClearButtonEnabled(True)
         self.edit_txt.textChanged.connect(self.upd_txt)
 
@@ -2592,24 +2704,24 @@ class SingleBayTab(QWidget):
     def zoom_out(self): self.view.step(False)
     def zoom_fit(self): self.view.set_zoom(100)
     def _zoomed(self, z):
-        self.b_z['fit'].setText(f'{z} %'); self.b_z['out'].setEnabled(z > ZoomArea.LEVELS[0]); self.b_z['in'].setEnabled(z < ZoomArea.LEVELS[-1])
+        self.b_z['fit'].setText(f'{z} %'); self.b_z['fit'].setLayoutDirection(Qt.LeftToRight); self.b_z['out'].setEnabled(z > ZoomArea.LEVELS[0]); self.b_z['in'].setEnabled(z < ZoomArea.LEVELS[-1])
 
     def status_text(self):
         c = self.canvas
         wm = c.strip_mm()
         n = sum(len(v) for v in c.sel.values())
-        return (f'{c.bay_id}   ·   {c.panel_model}   ·   {conf_label(c.confidence)}   ·   {c.category}   ·   {c.rows_count} × {c.ports_count} ports   ·   strip {wm:.1f} mm'
-                + (f'   ·   {n} label(s) selected' if n else ''))
+        return (T('{0}   ·   {1}   ·   {2}   ·   {3}   ·   {4} × {5} ports   ·   strip {6:.1f} mm', c.bay_id, c.panel_model, conf_label(c.confidence), T(c.category), c.rows_count, c.ports_count, wm)
+                + ('   ·   ' + T('{0} label(s) selected', n) if n else ''))
 
     def combo_refresh(self):
         """Rebuild the model list WITHOUT losing the model this bay's canvas actually uses."""
         cur = getattr(self, 'canvas', None).panel_model if hasattr(self, 'canvas') else None
-        self.cmb_mod.blockSignals(True)
+        self.cmb_mod.blockSignals(True); self.cmb_mod.setIconSize(QSize(38, 16))
         self.cmb_mod.clear(); self.cmb_mod.addItems(list(self.library.keys()))
         for i in range(self.cmb_mod.count()):
             t = self.library.get(self.cmb_mod.itemText(i), {})
             lvl = template_confidence(t)
-            self.cmb_mod.setItemData(i, color_swatch(conf_color(lvl), 10), Qt.DecorationRole)
+            self.cmb_mod.setItemData(i, type_icon(panel_types(self.cmb_mod.itemText(i), t), conf_color(lvl)), Qt.DecorationRole)
             self.cmb_mod.setItemData(i, conf_label(lvl) + (' · ' + t['source'] if t.get('source') else ''), Qt.ToolTipRole)
         if cur:
             if self.cmb_mod.findText(cur) < 0:
@@ -2697,7 +2809,7 @@ class SingleBayTab(QWidget):
         c = self.canvas; cur = QColor('#1F497D')
         for key, s in c.sel.items():
             if s: cur = QColor(getattr(c, f'{key[0].upper()}_col')[next(iter(s))]); break
-        col = QColorDialog.getColor(cur, self, 'Label top colour')
+        col = QColorDialog.getColor(cur, self, T('Label top colour'))
         if col.isValid():
             self._apply('col', col.name().upper()); self.b_c.setIcon(color_swatch(col.name()))
 
@@ -2721,9 +2833,8 @@ class SingleBayTab(QWidget):
             mx(sel, getattr(c, f'{key[0].upper()}_l{key[1]}_sp'), f'{key[0].upper()}-L{key[1]}')
         c.normalize(); c.update(); self.sync_toolbar(); self.edited.emit('')
         if blocked:
-            QMessageBox.warning(self, 'Merge blocked',
-                f'Cannot merge across the centre gap (between J{mid:02d} and J{mid+1:02d}).\n'
-                f'The label strip is physically split there. Affected: {", ".join(blocked)}')
+            QMessageBox.warning(self, T('Merge blocked'),
+                T('Cannot merge across the centre gap (between J{0:02d} and J{1:02d}).\nThe label strip is physically split there. Affected: {2}', mid, mid+1, ", ".join(blocked)))
 
     def splt(self):
         c = self.canvas
@@ -2744,13 +2855,13 @@ class SingleBayTab(QWidget):
             if c.sel[key]:
                 R, L = key[0].upper(), key[1]; i = next(iter(c.sel[key])); g = lambda a: getattr(c, f'{R}_l{L}_{a}')
                 s = (i, g('fn'), g('sz'), g('bd'), g('it'), getattr(c, f'{R}_mod'))
-                p_info = f"Row {R} - Line {L} (J{i+1:02d})"; t_val = g('txt')[i]; self.cmb_line.setCurrentIndex(int(L) - 1)
+                p_info = T('Row {0} - Line {1} (J{2:02d})', R, L, i + 1); t_val = g('txt')[i]; self.cmb_line.setCurrentIndex(int(L) - 1)
                 break
 
         if s:
             i, fn, sz, bd, it, md = s
             self.f_cb.blockSignals(True); self.s_sp.blockSignals(True); self.c_md.blockSignals(True)
-            self.f_cb.setCurrentFont(QFont(fn[i])); self.s_sp.setValue(sz[i])
+            self.f_cb.setCurrentFont(QFont(fn[i])); self.f_cb.lineEdit().setCursorPosition(0); self.s_sp.setValue(sz[i])
             self.b_b.setChecked(bd[i]); self.b_i.setChecked(it[i])
             self.c_md.setCurrentIndex(0 if md[i] == 2 else 1)
             self.b_c.setIcon(color_swatch(getattr(c, f'{R}_col')[i]))
@@ -2759,7 +2870,7 @@ class SingleBayTab(QWidget):
             self.lbl_port.setText(p_info)
             self.edit_txt.blockSignals(True); self.edit_txt.setText(t_val); self.edit_txt.setFocus(); self.edit_txt.blockSignals(False)
         else:
-            self.lbl_port.setText("Nothing selected")
+            self.lbl_port.setText(T('Nothing selected'))
             self.edit_txt.blockSignals(True); self.edit_txt.clear(); self.edit_txt.blockSignals(False)
         self.lbl_view.setTextFormat(Qt.RichText)
         self.lbl_view.setText(f'{c.bay_id}  ·  {c.panel_model}&nbsp;&nbsp;&nbsp;<span style="color:{conf_color(c.confidence)}; font-weight:600;">'
@@ -2801,7 +2912,7 @@ class SingleBayTab(QWidget):
             n += step
 
     def select_row(self):
-        k = (self.first_selected() or ('a1', 0))[0]; c = self.canvas; c.clear_selection(); c.sel[k].update(self.heads(k)); self.sync_toolbar(); c.update()
+        k = (self.first_selected() or ('a1', 0))[0]; c = self.canvas; c.clear_selection(); c.sel[k].update(self.heads(k)); self.sync_toolbar(); self.edit_txt.selectAll(); c.update()
 
     def set_texts(self, pairs):
         """[((line key, port), text)] as one undo step."""
@@ -2833,7 +2944,7 @@ class SingleBayTab(QWidget):
             to = [j for j in self.heads(key) if j >= i]; lost += max(0, len(line) - len(to))
             pairs += [((key, j), ' '.join(t.split())) for j, t in zip(to, line)]
         self.set_texts(pairs)
-        if lost: QMessageBox.information(self, 'Pasted', f'{len(pairs)} label(s) filled. {lost} more did not fit after the selected label.')
+        if lost: QMessageBox.information(self, T('Pasted'), T('{0} label(s) filled. {1} more did not fit after the selected label.', len(pairs), lost))
 
     def upd_txt(self, text):
         c = self.canvas
@@ -2880,7 +2991,8 @@ class JackStripApp(QMainWindow):
 
         self.setWindowIcon(logo_icon())   # 🖼️ embedded logo — no icon.ico file needed
 
-        self.resize(1440, 900); self.setMinimumSize(1240, 700); self.library = load_library()
+        room = QApplication.primaryScreen().availableGeometry()        # e.g. 1536 x 816 on a full-HD screen at 125 %
+        self.setMinimumSize(1240, min(700, room.height() - 40)); self.resize(min(1440, room.width() - 20), min(900, room.height() - 40)); self.library = load_library()
         cw = QWidget(self); self.setCentralWidget(cw)
         ml = QVBoxLayout(cw); ml.setContentsMargins(0, 0, 0, 0); ml.setSpacing(0)
 
@@ -2891,8 +3003,8 @@ class JackStripApp(QMainWindow):
         brand = QHBoxLayout(); brand.setSpacing(12)
         brand.addWidget(logo_label(42, self.devicePixelRatioF()))
         bt = QVBoxLayout(); bt.setSpacing(0)
-        b1 = QLabel('Jack<span style="color:#22D3EE;">Strip</span>'); b1.setObjectName('Brand'); b1.setTextFormat(Qt.RichText)
-        b2 = QLabel(f'PRO  ·  {VERSION_TEXT}'); b2.setObjectName('BrandSub')
+        b1 = QLabel(T('Jack<span style="color:#22D3EE;">Strip</span>')); b1.setLayoutDirection(Qt.LeftToRight); b1.setObjectName('Brand'); b1.setTextFormat(Qt.RichText)
+        b2 = QLabel(T('PRO  ·  {0}', VERSION_TEXT)); b2.setObjectName('BrandSub')
         bt.addWidget(b1); bt.addWidget(b2); brand.addLayout(bt)
         bw = QWidget(); bw.setLayout(brand)
 
@@ -2902,38 +3014,36 @@ class JackStripApp(QMainWindow):
             if shortcut: tip = f'{tip}  ({shortcut})'
             b.setToolTip(tip); b.setCursor(Qt.PointingHandCursor); return b
 
-        b_n = btn('📁  New', self.nw_p, 'New project', shortcut='Ctrl+N')
-        b_o = btn('📂  Open', self.op_p, 'Open a JackStrip project (.jackstrip)', shortcut='Ctrl+O')
-        b_s = btn('💾  Save', self.sv_p, 'Save project', shortcut='Ctrl+S')
-        b_more = btn('▾', self.project_menu, 'Save as, recent projects', obj='Square'); self.b_more = b_more
-        b_i = btn('📥  Import', self.imp_x, 'Import labels from Excel')
-        b_e = btn('📊  Export', self.exp_x, 'Export labels to Excel')
-        b_w = btn('📋  Wiring', self.wiring, 'Wiring schedule: signal, cable number and device of every jack, with Excel export', shortcut='Ctrl+W')
-        self.b_undo = btn('↶', self.undo, 'Undo', obj='Square', shortcut='Ctrl+Z'); self.b_redo = btn('↷', self.redo, 'Redo', obj='Square', shortcut='Ctrl+Y')
-        b_add = btn('➕  Add panel', self.add_tmpl, 'Add a custom panel template to the library')
-        b_del = btn('🗑  Delete model', self.del_tmpl, 'Delete the current tab\'s custom template from the library', obj='Danger')
-        b_prv = btn('🖨  Print / Export PDF', self.prv, 'Print preview, print or save as PDF', obj='Primary', shortcut='Ctrl+P')
-        b_cal = btn('📐  Calibrate', self.calibrate, 'Calibrate a printer so prints are exact (per printer)')
+        b_n = btn(T('📁  New'), self.nw_p, T('New project'), shortcut='Ctrl+N')
+        b_o = btn(T('📂  Open'), self.op_p, T('Open a JackStrip project (.jackstrip)'), shortcut='Ctrl+O')
+        b_s = btn(T('💾  Save'), self.sv_p, T('Save project'), shortcut='Ctrl+S')
+        b_more = btn('▾', self.project_menu, T('Save as, recent projects'), obj='Square'); self.b_more = b_more
+        b_i = btn(T('📥  Import'), self.imp_x, T('Import labels from Excel'))
+        b_e = btn(T('📊  Export'), self.exp_x, T('Export labels to Excel'))
+        b_w = btn(T('📋  Wiring'), self.wiring, T('Wiring schedule: signal, cable number and device of every jack, with Excel export'), shortcut='Ctrl+W')
+        self.b_undo = btn('↶', self.undo, T('Undo'), obj='Square', shortcut='Ctrl+Z'); self.b_redo = btn('↷', self.redo, T('Redo'), obj='Square', shortcut='Ctrl+Y')
+        b_add = btn(T('➕  Add panel'), self.add_tmpl, T('Add a custom panel template to the library'))
+        b_del = btn(T('🗑  Delete model'), self.del_tmpl, T("Delete the current tab's custom template from the library"), obj='Danger')
+        b_prv = btn(T('🖨  Print / Export PDF'), self.prv, T('Print preview, print or save as PDF'), obj='Primary', shortcut='Ctrl+P')
+        b_cal = btn(T('📐  Calibrate'), self.calibrate, T('Calibrate a printer so prints are exact (per printer)'))
+        self.b_ui = btn('🌐', self.ui_menu, T('Language and theme'), obj='Square')
         for b in (self.b_undo, self.b_redo): b.setFocusPolicy(Qt.NoFocus)
         self._bar = {b: b.text() for b in (b_n, b_o, b_s, b_i, b_e, b_w, b_cal, b_add, b_del, b_prv)}; self._bar_full, self._bar_save = None, {}      # full captions, see _fit_bar
         self.cmb_paper = QComboBox(); self.cmb_paper.addItems(list(PAPER_SIZES)); self.cmb_paper.setCurrentText(get_paper())
         self.cmb_paper.setMinimumWidth(70)
-        self.cmb_paper.setToolTip('Paper size for Print / Export PDF (landscape).\n'
-                                  'A4: 297 mm wide · A3: 420 mm wide.\n'
-                                  'A3: full-width 19" strips are printed whole, rotated diagonally (true size).\n'
-                                  'A4: strips wider than the page are printed in two halves (Left / Right).')
+        self.cmb_paper.setToolTip(T('Paper size for Print / Export PDF (landscape).\nA4: 297 mm wide · A3: 420 mm wide.\nA3: full-width 19" strips are printed whole, rotated diagonally (true size).\nA4: strips wider than the page are printed in two halves (Left / Right).'))
         self.cmb_paper.currentTextChanged.connect(lambda t: (set_paper(t), self.update_status()))
 
         self.sp_b = QSpinBox(); self.sp_b.setRange(1, MAX_BAYS); self.sp_b.setMinimumWidth(70)
-        self.sp_b.setToolTip('Number of patch bays in this project'); self.sp_b.valueChanged.connect(lambda n: (self.upd_bays(n), self.checkpoint()))
+        self.sp_b.setToolTip(T('Number of patch bays in this project')); self.sp_b.valueChanged.connect(lambda n: (self.upd_bays(n), self.checkpoint()))
 
         fb.addWidget(bw); fb.addSpacing(10); fb.addWidget(v_sep())
-        fb.addWidget(tool_group('Project', [b_n, b_o, b_s, b_more])); fb.addWidget(v_sep())
-        fb.addWidget(tool_group('Edit', [self.b_undo, self.b_redo], 4)); fb.addWidget(v_sep())
-        fb.addWidget(tool_group('Excel', [b_i, b_e, b_w])); fb.addWidget(v_sep())
-        fb.addWidget(tool_group('Template library', [b_add, b_del])); fb.addWidget(v_sep())
-        fb.addWidget(tool_group('Bays', [self.sp_b]))
-        fb.addStretch(); fb.addWidget(tool_group('Output', [b_cal, self.cmb_paper, b_prv]))
+        fb.addWidget(tool_group(T('Project'), [b_n, b_o, b_s, b_more])); fb.addWidget(v_sep())
+        fb.addWidget(tool_group(T('Edit'), [self.b_undo, self.b_redo], 4)); fb.addWidget(v_sep())
+        fb.addWidget(tool_group(T('Excel'), [b_i, b_e, b_w])); fb.addWidget(v_sep())
+        fb.addWidget(tool_group(T('Template library'), [b_add, b_del])); fb.addWidget(v_sep())
+        fb.addWidget(tool_group(T('Bays'), [self.sp_b]))
+        fb.addStretch(); fb.addWidget(tool_group(T('Output'), [self.b_ui, b_cal, self.cmb_paper, b_prv]))
         ml.addWidget(top); self._top = top
 
         # ── Body ────────────────────────────────────────────────
@@ -3010,7 +3120,7 @@ class JackStripApp(QMainWindow):
         return self._snapshot() != self._saved
 
     def show_title(self):
-        name = os.path.basename(self.path) if self.path else ('Untitled' if self.is_dirty() else '')
+        name = os.path.basename(self.path) if self.path else (T('Untitled') if self.is_dirty() else '')
         self.setWindowTitle((f"{name}{' *' if self.is_dirty() else ''}  –  " if name else '') + f'{APP_NAME} {VERSION_TEXT}')
 
     def ask_save(self, title, text):
@@ -3020,9 +3130,9 @@ class JackStripApp(QMainWindow):
         return bool(self.sv_p()) if r == QMessageBox.Save else r == QMessageBox.Discard
 
     def project_menu(self):
-        m = QMenu(self); m.addAction('Save as…\tCtrl+Shift+S', self.sv_as); m.addSeparator(); found = [f for f in self.recent() if os.path.isfile(f)]
+        m = QMenu(self); m.addAction(T('Save as…\tCtrl+Shift+S'), self.sv_as); m.addSeparator(); found = [f for f in self.recent() if os.path.isfile(f)]
         for f in found: m.addAction(os.path.basename(f), lambda f=f: self.op_p(f)).setToolTip(f)
-        if not found: m.addAction('No recent projects').setEnabled(False)
+        if not found: m.addAction(T('No recent projects')).setEnabled(False)
         m.setToolTipsVisible(True); m.exec(self.b_more.mapToGlobal(self.b_more.rect().bottomLeft()))
 
     def _recovery_dir(self): return os.path.join(_user_data_dir(), 'Recovery')
@@ -3055,8 +3165,7 @@ class JackStripApp(QMainWindow):
             except (OSError, ValueError, AttributeError): src = None
             when = datetime.datetime.fromtimestamp(os.path.getmtime(f)).strftime('%d-%m-%Y %H:%M'); done = src is None
             if not done:
-                r = QMessageBox.question(self, 'Recover unsaved work', f'JackStrip did not close normally. Unsaved work from {when} was found:\n{src or "a project that was never saved"}\n\n'
-                                         'Open it now? "No" deletes this copy; your saved project file is not changed either way.', QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel, QMessageBox.Yes)
+                r = QMessageBox.question(self, T('Recover unsaved work'), T('JackStrip did not close normally. Unsaved work from {0} was found:\n{1}\n\nOpen it now? "No" deletes this copy; your saved project file is not changed either way.', when, src or T("a project that was never saved")), QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel, QMessageBox.Yes)
                 done = r == QMessageBox.No
                 if r == QMessageBox.Yes and self.load_project(f):
                     self.path = src or None; self._saved = None; self.autosave(); self.show_title(); done = self._lock is not None and os.path.isfile(self._rec)      # stays unsaved until the user saves it
@@ -3088,10 +3197,37 @@ class JackStripApp(QMainWindow):
     def undo(self): self._go(-1)
     def redo(self): self._go(1)
 
+    def ui_menu(self):
+        m = QMenu(self); st = _settings(); now = (st.value('ui/language', 'en'), st.value('ui/theme', 'dark'))
+        for title, key, items, cur in ((T('Language'), 'ui/language', LANGUAGES, now[0]), (T('Theme'), 'ui/theme', {k: T(v) for k, v in THEMES.items()}, now[1])):
+            m.addSection(title); a = m.addAction(title); a.setEnabled(False)
+            for k, name in items.items():
+                a = m.addAction(name, lambda key=key, k=k: self.set_ui(key, k)); a.setCheckable(True); a.setChecked(k == cur)
+        m.exec(self.b_ui.mapToGlobal(self.b_ui.rect().bottomLeft()))
+
+    def set_ui(self, key, value):
+        """Another language or theme, at once: a new window takes over the open project with its undo history."""
+        st = _settings()
+        if st.value(key) == value: return None
+        self.checkpoint(); st.setValue(key, value); st.sync(); app = QApplication.instance(); apply_theme(app)
+        w = JackStripApp(); w._hist, w._pos, w.path, w._saved, w._lock, w._rec = self._hist, self._pos, self.path, self._saved, self._lock, getattr(self, '_rec', '')
+        w._show_state(w._hist[w._pos]); w._undo_buttons(); w.show_title(); w.update_status(); w.tw.setCurrentIndex(self.tw.currentIndex())
+        w.setGeometry(self.geometry()); app._window = w                          # keep a reference: the first window belongs to the start code
+        w.showMaximized() if self.isMaximized() else w.show()
+        self._auto.stop(); self._lock = None; self._gone = True; self.hide(); self.deleteLater()
+        if w.is_dirty(): w._auto.start()
+        return w
+
     def _go(self, step):
         self.checkpoint()                                           # nothing may be lost, whatever changed the bays
         if not 0 <= self._pos + step < len(self._hist): return
         now = self._hist[self._pos]; self._pos += step; self._tag = ''; want = self._hist[self._pos]
+        shown = self._show_state(want, now)
+        if shown is not None: self.tw.setCurrentIndex(shown)
+        self._undo_buttons(); self.update_status(); self._auto.start(); self.show_title()
+
+    def _show_state(self, want, now=()):
+        """Put a snapshot into the bays; bays equal to `now` are left alone. Returns the first changed bay."""
         if len(want) != len(self.bays):
             self.sp_b.blockSignals(True); self.upd_bays(len(want)); self.sp_b.setValue(len(want)); self.sp_b.blockSignals(False)
         attrs = (*self.BAY_ATTRS, *(a for _, a in self.PROJECT_LIST_KEYS)); shown = None
@@ -3103,8 +3239,7 @@ class JackStripApp(QMainWindow):
             for k, sel in c.sel.items():                            # keep the selection where the label still exists
                 sp = getattr(c, f'{k[0].upper()}_l{k[1]}_sp'); sel.intersection_update([j for j in range(c.ports_count) if sp[j] > 0] if ROWS.index(k[0].upper()) < c.rows_count else [])
             t.set_model_text(c.panel_model); t.sync_toolbar(); c.update()
-        if shown is not None: self.tw.setCurrentIndex(shown)
-        self._undo_buttons(); self.update_status(); self._auto.start(); self.show_title()
+        return shown
 
     def eventFilter(self, obj, e):
         """Text fields have an undo of their own that knows nothing about the labels: Ctrl+Z / Ctrl+Y always go to the project."""
@@ -3149,21 +3284,21 @@ class JackStripApp(QMainWindow):
         self.lbl_status.setText(t.status_text() if t else '')
         dflt = QPrinterInfo.defaultPrinterName()
         cal = get_calibration(dflt) if dflt else None
-        if not dflt: cal_txt = '🖨 no printer'
-        elif any(k in dflt.lower() for k in ('pdf', 'xps', 'onenote', 'fax')): cal_txt = f'🖨 {dflt}: file output, exact 1:1'
-        else: cal_txt = f'🖨 {dflt}: ' + ('calibrated ✓' if cal else 'not calibrated (📐 Calibrate)')
-        self.lbl_lib.setText(f'{cal_txt}   ·   Paper {get_paper()} landscape   ·   Template library: {len(self.library)} models')
-        self.lbl_lib.setToolTip('Custom templates file: ' + (LIBRARY_PATH_USED or os.path.join(app_dir(), ENCRYPTED_DB_FILE) + ' (not created yet)'))
+        if not dflt: cal_txt = T('🖨 no printer')
+        elif any(k in dflt.lower() for k in ('pdf', 'xps', 'onenote', 'fax')): cal_txt = T('🖨 {0}: file output, exact 1:1', dflt)
+        else: cal_txt = T('🖨 {0}: calibrated ✓', dflt) if cal else T('🖨 {0}: not calibrated (📐 Calibrate)', dflt)
+        self.lbl_lib.setText(T('{0}   ·   Paper {1} landscape   ·   Template library: {2} models', cal_txt, get_paper(), len(self.library)))
+        self.lbl_lib.setToolTip(T('Custom templates file: ') + (LIBRARY_PATH_USED or os.path.join(app_dir(), ENCRYPTED_DB_FILE) + T(' (not created yet)')))
 
     def closeEvent(self, event: QCloseEvent):
-        if self.ask_save('Confirm Exit', 'Do you want to save changes before exiting?'): self._auto.stop(); self.drop_recovery(); event.accept()
+        if self.ask_save(T('Confirm Exit'), T('Do you want to save changes before exiting?')): self._auto.stop(); self.drop_recovery(); event.accept()
         else: event.ignore()
 
     def upd_bays(self, c):
         while len(self.bays) < c:
             t = SingleBayTab(len(self.bays)+1, self.library); t.statusChanged.connect(self.update_status); t.edited.connect(self.checkpoint)
             for e in (t.edit_txt, t.s_sp.findChild(QLineEdit), t.f_cb.lineEdit()): e.installEventFilter(self)
-            self.bays.append(t); self.tw.addTab(t, f'  Bay {len(self.bays):02d}  ')
+            self.bays.append(t); self.tw.addTab(t, T('  Bay {0:02d}  ', len(self.bays)))
         while len(self.bays) > c:
             self.tw.removeTab(len(self.bays)-1); w = self.bays.pop(); w.deleteLater()   # free the widget (was leaking)
 
@@ -3175,7 +3310,7 @@ class JackStripApp(QMainWindow):
         self.upd_bays(count)
 
     def nw_p(self): 
-        if not self.ask_save('New Project', 'Save current project before creating a new one?'): return
+        if not self.ask_save(T('New Project'), T('Save current project before creating a new one?')): return
         self.reset_bays(1); self.reset_history()
 
     def add_tmpl(self):
@@ -3187,7 +3322,7 @@ class JackStripApp(QMainWindow):
             self.update_status()
             tab = self.tw.currentWidget()
             if tab is not None and QMessageBox.question(
-                    self, 'Panel saved', f'"{n}" is in your library.\n\nUse it for {self.tw.tabText(self.tw.currentIndex())} now? The label texts are kept.',
+                    self, T('Panel saved'), T('"{0}" is in your library.\n\nUse it for {1} now? The label texts are kept.', n, self.tw.tabText(self.tw.currentIndex())),
                     QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) == QMessageBox.Yes:
                 tab.use_panel(n)
 
@@ -3196,21 +3331,21 @@ class JackStripApp(QMainWindow):
         if tab is None: return
         curr_model = tab.cmb_mod.currentText()
         if curr_model in DEFAULT_TEMPLATES:
-            QMessageBox.warning(self, 'Warning', 'Cannot delete default system templates!')
+            QMessageBox.warning(self, T('Warning'), T('Cannot delete default system templates!'))
             return
         if curr_model not in self.library:
-            QMessageBox.information(self, 'Not in library',
-                f'"{curr_model}" exists only inside this project (imported or already deleted), so there is nothing to delete from the template library.')
+            QMessageBox.information(self, T('Not in library'),
+                T('"{0}" exists only inside this project (imported or already deleted), so there is nothing to delete from the template library.', curr_model))
             return
 
-        reply = QMessageBox.question(self, 'Confirm Delete', f'Are you sure you want to delete template "{curr_model}"?', QMessageBox.Yes | QMessageBox.No)
+        reply = QMessageBox.question(self, T('Confirm Delete'), T('Are you sure you want to delete template "{0}"?', curr_model), QMessageBox.Yes | QMessageBox.No)
         if reply == QMessageBox.Yes:
             if curr_model in self.library:
                 del self.library[curr_model]
                 save_library(self.library)
                 for t in self.bays: t.combo_refresh()
                 self.update_status()
-                QMessageBox.information(self, 'Success', 'Template deleted successfully!')
+                QMessageBox.information(self, T('Success'), T('Template deleted successfully!'))
 
     def project_data(self):
         d = {'app': 'JackStrip', 'version': APP_VERSION.lstrip('V'), 'bays': []}
@@ -3232,20 +3367,20 @@ class JackStripApp(QMainWindow):
 
     def sv_as(self):
         start = self.path or os.path.join(os.path.dirname(self.recent()[0]) if self.recent() else '', '')
-        fp, _ = QFileDialog.getSaveFileName(self, 'Save', start, 'JackStrip project (*.jackstrip)')
+        fp, _ = QFileDialog.getSaveFileName(self, T('Save'), start, 'JackStrip project (*.jackstrip)')
         return self._save_to(fp) if fp else False
 
     def _save_to(self, fp):
         try: write_json(fp, self.project_data())
         except OSError as e:
-            QMessageBox.critical(self, 'Not saved', f'The project could not be saved:\n{e}\n\nChoose another place with Save as (Ctrl+Shift+S).'); return False
-        self.checkpoint(); self._tag = ''; self.set_file(fp); self.statusBar().showMessage(f'Saved: {fp}', 5000)
+            QMessageBox.critical(self, T('Not saved'), T('The project could not be saved:\n{0}\n\nChoose another place with Save as (Ctrl+Shift+S).', e)); return False
+        self.checkpoint(); self._tag = ''; self.set_file(fp); self.statusBar().showMessage(T('Saved: {0}', fp), 5000)
         return True
 
     def op_p(self, fp=None):
-        if not self.ask_save('Open Project', 'Save current project before opening another?'): return
-        if not fp: fp, _ = QFileDialog.getOpenFileName(self, 'Open', os.path.dirname(self.path or (self.recent() or [''])[0]), 'JackStrip project (*.jackstrip);;All files (*)')
-        if fp and self.load_project(fp): self.set_file(fp); self.statusBar().showMessage(f'Opened: {fp}', 5000)
+        if not self.ask_save(T('Open Project'), T('Save current project before opening another?')): return
+        if not fp: fp, _ = QFileDialog.getOpenFileName(self, T('Open'), os.path.dirname(self.path or (self.recent() or [''])[0]), 'JackStrip project (*.jackstrip);;All files (*)')
+        if fp and self.load_project(fp): self.set_file(fp); self.statusBar().showMessage(T('Opened: {0}', fp), 5000)
 
     def load_project(self, fp):
         """Read a project file into fresh bays. If it cannot be read, the open project stays as it was and the result is False."""
@@ -3254,7 +3389,7 @@ class JackStripApp(QMainWindow):
             with open(fp, 'r', encoding='utf-8') as f: d = json.load(f)
             bd = d.get('bays', [])
             if not isinstance(bd, list) or not bd:
-                raise ValueError('The file contains no bays.')
+                raise ValueError(T('The file contains no bays.'))
             skipped = max(0, len(bd) - MAX_BAYS); bd = bd[:MAX_BAYS]   # 🛡️ >20 bays used to raise IndexError
 
             self.reset_bays(len(bd))
@@ -3262,7 +3397,7 @@ class JackStripApp(QMainWindow):
             for i, x in enumerate(bd):
                 t = self.bays[i]; c = t.canvas
                 c.panel_model = safe_str(x.get('mod'), c.panel_model)
-                c.category = safe_str(x.get('cat'), 'Audio')
+                c.category = panel_category(safe_str(x.get('cat'), 'Audio'), c.panel_model)
                 c.ports_count = min(safe_int(x.get('pc'), 48), MAX_PORTS)
                 c.rows_count = min(max(safe_int(x.get('rc'), 2), 1), len(ROWS))
 
@@ -3290,15 +3425,15 @@ class JackStripApp(QMainWindow):
                 t.sync_toolbar(); c.update()
             self.reset_history()
             if skipped:
-                QMessageBox.warning(self, 'Bays skipped', f'{skipped} bay(s) beyond the {MAX_BAYS}-bay limit were not loaded.')
+                QMessageBox.warning(self, T('Bays skipped'), T('{0} bay(s) beyond the {1}-bay limit were not loaded.', skipped, MAX_BAYS))
             return True
         except Exception as e:
             self.take_back(before)
-            QMessageBox.critical(self, 'Error', f'Failed to load project:\n{str(e)}'); return False
+            QMessageBox.critical(self, T('Error'), T('Failed to load project:\n{0}', str(e))); return False
 
     def exp_x(self):
         if not self.bays: return
-        fp, _ = QFileDialog.getSaveFileName(self, 'Export Excel', 'JackStrip_Bays.xlsx', 'Excel Files (*.xlsx)')
+        fp, _ = QFileDialog.getSaveFileName(self, T('Export Excel'), 'JackStrip_Bays.xlsx', 'Excel Files (*.xlsx)')
         if not fp: return
         try:
             pd = _pd()
@@ -3317,12 +3452,12 @@ class JackStripApp(QMainWindow):
                            'Value': [c.bay_id, c.panel_model, c.category, c.ports_count, c.rows_count, c.label_width, c.label_height, c.spacing, c.center_gap, c.side_margin, c.total_length, c.confidence, c.conf_source,
                                      c.right_margin, '; '.join(f'{v:g}' for v in c.jack_x) if c.jack_x else '']}
                     pd.DataFrame(p_d).to_excel(w, sheet_name=f'Params_{i+1:02d}', index=False)
-            QMessageBox.information(self, 'Success', 'Exported!')
-        except Exception as e: QMessageBox.critical(self, 'Error', str(e))
+            QMessageBox.information(self, T('Success'), T('Exported!'))
+        except Exception as e: QMessageBox.critical(self, T('Error'), str(e))
 
     def imp_x(self):
-        if not self.ask_save('Import Excel', 'Importing replaces the current project. Save it first?'): return
-        fp, _ = QFileDialog.getOpenFileName(self, 'Import', '', 'Excel (*.xlsx)')
+        if not self.ask_save(T('Import Excel'), T('Importing replaces the current project. Save it first?')): return
+        fp, _ = QFileDialog.getOpenFileName(self, T('Import'), '', 'Excel (*.xlsx)')
         if not fp: return
         self.checkpoint(); before = self._hist[self._pos]
         def cell_text(v):
@@ -3334,7 +3469,7 @@ class JackStripApp(QMainWindow):
             pd = _pd()
             x = pd.ExcelFile(fp)
             ls = [s for s in x.sheet_names if not s.startswith('Params_')]
-            if not ls: raise ValueError('No bay sheets found in this workbook.')
+            if not ls: raise ValueError(T('No bay sheets found in this workbook.'))
             skipped = max(0, len(ls) - MAX_BAYS); ls = ls[:MAX_BAYS]
 
             self.reset_bays(len(ls))   # 🛡️ start from clean bays — no leftovers from the previous project
@@ -3347,7 +3482,7 @@ class JackStripApp(QMainWindow):
                     pdf = pd.read_excel(x, sheet_name=ps)          # read once (was read twice)
                     p = dict(zip(pdf['Parameter'], pdf['Value']))
                     c.panel_model = safe_str(p.get('Model'), c.panel_model)
-                    c.category = safe_str(p.get('Category'), c.category)
+                    c.category = panel_category(safe_str(p.get('Category'), c.category), c.panel_model)
                     c.ports_count = min(safe_int(p.get('Ports'), c.ports_count), MAX_PORTS)
                     c.rows_count = min(max(safe_int(p.get('Rows'), c.rows_count), 1), len(ROWS))
                     c.label_width = safe_float(p.get('L_W'), c.label_width)
@@ -3385,9 +3520,9 @@ class JackStripApp(QMainWindow):
                 t.set_model_text(c.panel_model); t.sync_toolbar(); c.update()
             self.path = None; self.checkpoint(); self.show_title()              # Save must not overwrite the project that was open before
             if skipped:
-                QMessageBox.warning(self, 'Sheets skipped', f'{skipped} sheet(s) beyond the {MAX_BAYS}-bay limit were not imported.')
-            QMessageBox.information(self, 'Success', 'Imported!')
-        except Exception as e: self.take_back(before); QMessageBox.critical(self, 'Error', str(e))
+                QMessageBox.warning(self, T('Sheets skipped'), T('{0} sheet(s) beyond the {1}-bay limit were not imported.', skipped, MAX_BAYS))
+            QMessageBox.information(self, T('Success'), T('Imported!'))
+        except Exception as e: self.take_back(before); QMessageBox.critical(self, T('Error'), str(e))
 
     def untrusted_bays(self):
         return [t.canvas for t in self.bays if t.canvas.confidence not in TRUSTED_LEVELS]
@@ -3397,11 +3532,9 @@ class JackStripApp(QMainWindow):
         weak = self.untrusted_bays()
         if weak:
             lines = '\n'.join(f'• {c.bay_id}: {c.panel_model} ({conf_label(c.confidence)})' for c in weak[:12])
-            more = f'\n… and {len(weak) - 12} more' if len(weak) > 12 else ''
-            r = QMessageBox.question(self, 'Unverified dimensions',
-                f'{len(weak)} bay(s) use dimensions that are not manufacturer data or a recorded measurement:\n\n'
-                f'{lines}{more}\n\nLabels may not line up. Print a single test strip first, or confirm the '
-                'dimensions in ⚙ Adjust (Data confidence = Measured).\n\nContinue to print preview?',
+            more = '\n' + T('… and {0} more', len(weak) - 12) if len(weak) > 12 else ''
+            r = QMessageBox.question(self, T('Unverified dimensions'),
+                T('{0} bay(s) use dimensions that are not manufacturer data or a recorded measurement:\n\n{1}{2}\n\nLabels may not line up. Print a single test strip first, or confirm the dimensions in ⚙ Adjust (Data confidence = Measured).\n\nContinue to print preview?', len(weak), lines, more),
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
             if r != QMessageBox.Yes: return
         ptr = make_print_printer(self.cmb_paper.currentText())
@@ -3415,7 +3548,7 @@ class JackStripApp(QMainWindow):
         self._prv_dlg = None
 
     def r_pr(self, ptr):
-        ptr_p = QPainter(ptr)
+        ptr_p = QPainter(ptr); ptr_p.setLayoutDirection(Qt.LeftToRight)      # print the same in every interface language
         cal_sx, cal_sy, cal_status = calibration_for(ptr)       # 📐 per-printer correction (1.0 for PDF)
         mx, my = ptr.logicalDpiX() / 25.4 * cal_sx, ptr.logicalDpiY() / 25.4 * cal_sy
         pw, ph = ptr.pageRect(QPrinter.DevicePixel).width(), ptr.pageRect(QPrinter.DevicePixel).height()
@@ -3484,7 +3617,7 @@ class JackStripApp(QMainWindow):
                 ptr_p.drawText(int(sx), int(dy), f'{c.bay_id} {pti}'.strip())
                 f_meta = QFont(UI_FONT); f_meta.setPixelSize(int(2.3*my)); ptr_p.setFont(f_meta)
                 ptr_p.setPen(QPen(QColor('#555555'), 1))
-                ptr_p.drawText(int(sx + 40*mx), int(dy), f'{c.panel_model}   ·   {conf_label(c.confidence, False)}')
+                ptr_p.drawText(int(sx + 40*mx), int(dy), f'{c.panel_model}   ·   {CONF_LEVELS.get(c.confidence, CONF_LEVELS["estimated"])[1]}')       # printed pages are always English
                 ptr_p.setPen(QPen(QColor('#000000'), 1))
                 dy += 5 * my
 
@@ -3575,10 +3708,9 @@ class JackStripApp(QMainWindow):
         if self._last_print_overflow and not getattr(self, '_overflow_warned', True):
             self._overflow_warned = True
             lst = self._last_print_overflow
-            msg = '\n'.join(lst[:15]) + (f'\n… and {len(lst) - 15} more' if len(lst) > 15 else '')
-            QTimer.singleShot(0, lambda: QMessageBox.warning(self._prv_dlg or self, 'Text does not fit',
-                f'{len(lst)} label(s) have text too long for the printed label even at the minimum size:\n\n{msg}\n\n'
-                'Shorten the text, merge cells, or reduce the manual font size.'))
+            msg = '\n'.join(lst[:15]) + ('\n' + T('… and {0} more', len(lst) - 15) if len(lst) > 15 else '')
+            QTimer.singleShot(0, lambda: QMessageBox.warning(self._prv_dlg or self, T('Text does not fit'),
+                T('{0} label(s) have text too long for the printed label even at the minimum size:\n\n{1}\n\nShorten the text, merge cells, or reduce the manual font size.', len(lst), msg)))
 
 if __name__ == '__main__':
     if sys.platform == 'win32':
@@ -3598,7 +3730,7 @@ if __name__ == '__main__':
     close_bootloader_splash()                   # hand over from the EXE's unpack splash to the live one
     splash.step(0.25, 'Loading theme and fonts…')
     splash.step(0.50, 'Loading template library…')
-    window = JackStripApp()
+    window = app._window = JackStripApp()
     splash.step(0.90, 'Preparing workspace…')
     window.show()
     splash.finish_when_ready(window)

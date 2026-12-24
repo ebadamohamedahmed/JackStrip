@@ -1,3 +1,33 @@
+# JackStrip PRO — V9.18 (24-12-2026)
+
+## Search by type
+- **🔎 Find panel** (Ctrl+F): start with a letter: **V** video, **A** audio, **N** network / data, **F** fibre, **I** intercom, **P** power. `V 2x32`, `A bantam`, `N rj45`;
+  or click a type button, which also shows the number of panels.
+- The model list and the search results show the letter next to every panel. Panel names are unchanged, so older projects open as before.
+- Canford XLR / universal connection panels are found under A and V.
+- **Add panel** has the new categories Fibre, Intercom and Power. There are no factory power panels; the P button appears with your first own one.
+- All matching panels are listed, not only the first 60.
+
+## Language and theme
+- **🌐** in the top bar: interface in **English** or **العربية** (right to left), and a **dark**, **light** or Windows-following theme. The change is
+  immediate; the open project, its undo history and unsaved changes are kept.
+- Only the program window changes. Panels are never mirrored (J01 stays on the left); printed pages, project files and Excel files are the same in every
+  language and theme.
+- More languages can be added in `translations.py`; a missing text is shown in English.
+- Calibration results are translated too.
+
+## Fixed
+- 14 video panels of AVP, Argosy and Bittree (BNC, F and DIN bulkheads) had the category "Canford BNC / DIN 1.0/2.3 / Micro BNC" instead of Video.
+  Dimensions and prints were not affected. Projects and Excel files saved with the wrong name are corrected when opened.
+- Seven Canford opticalCON and fibre panels moved from Network / Data to Fibre.
+- The window could open taller than the screen (full HD at 125 %), which cut off the status bar. It now opens inside the screen area.
+- Long font names and the source text in Adjust show their beginning, not their end.
+- Dark theme: the wiring schedule shows its cell lines.
+- Ctrl+A marks the text as well, so typing replaces it in the whole row instead of adding to it.
+- Numbers in fields no longer touch the frame when built with Qt 6.12.0.
+
+---
+
 # JackStrip PRO — V9.17 (23-12-2026)
 
 ## Projects
